@@ -111,6 +111,7 @@ local ScreenGui=Instance.new("ScreenGui")
 ScreenGui.Name="FintechAutomationGUI"
 ScreenGui.ResetOnSpawn=false
 ScreenGui.DisplayOrder=999
+ScreenGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent=playerGui
 
 local MainFrame=Instance.new("Frame")
@@ -200,25 +201,23 @@ WaveGradient.Transparency=NumberSequence.new({
 })
 WaveGradient.Parent=BackgroundWave
 
-local WaveTween=TweenService:Create(
+TweenService:Create(
     BackgroundWave,
     TweenInfo.new(8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
     {
         Position=UDim2.new(-0.1,0,0.55,0),
         Rotation=-8
     }
-)
-WaveTween:Play()
+):Play()
 
-local GlowTween=TweenService:Create(
+TweenService:Create(
     BackgroundGlow,
     TweenInfo.new(10,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
     {
         Position=UDim2.new(-0.4,0,0.35,0),
         Rotation=12
     }
-)
-GlowTween:Play()
+):Play()
 
 local TopBar=Instance.new("Frame")
 TopBar.Size=UDim2.new(1,0,0,42)
@@ -238,7 +237,6 @@ TopGradient.Color=ColorSequence.new({
     ColorSequenceKeypoint.new(0.55,Color3.fromRGB(11,48,68)),
     ColorSequenceKeypoint.new(1,Color3.fromRGB(13,76,91))
 })
-TopGradient.Rotation=0
 TopGradient.Parent=TopBar
 
 local TopCover=Instance.new("Frame")
@@ -291,6 +289,7 @@ CloseButton.TextColor3=Color3.fromRGB(255,232,239)
 CloseButton.TextSize=18
 CloseButton.Font=Enum.Font.GothamBold
 CloseButton.BorderSizePixel=0
+CloseButton.AutoButtonColor=false
 CloseButton.ZIndex=5
 CloseButton.Parent=TopBar
 
@@ -300,8 +299,8 @@ CloseCorner.Parent=CloseButton
 
 local CloseGradient=Instance.new("UIGradient")
 CloseGradient.Color=ColorSequence.new({
-    Color3.fromRGB(91,43,61),
-    Color3.fromRGB(155,66,82)
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(91,43,61)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(155,66,82))
 })
 CloseGradient.Rotation=90
 CloseGradient.Parent=CloseButton
@@ -342,15 +341,14 @@ StatusDotStroke.Thickness=1
 StatusDotStroke.Transparency=0.35
 StatusDotStroke.Parent=StatusDot
 
-local StatusPulse=TweenService:Create(
+TweenService:Create(
     StatusDot,
     TweenInfo.new(1.4,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
     {
         BackgroundTransparency=0.55,
         Size=UDim2.new(0,9,0,9)
     }
-)
-StatusPulse:Play()
+):Play()
 
 local Description=Instance.new("TextLabel")
 Description.Size=UDim2.new(1,-28,0,20)
@@ -376,7 +374,7 @@ local function CreateStyledButton(name,text,position,colorA,colorB)
     button.Font=Enum.Font.GothamBold
     button.BorderSizePixel=0
     button.AutoButtonColor=false
-    button.ZIndex=3
+    button.ZIndex=4
     button.Parent=MainFrame
 
     local corner=Instance.new("UICorner")
@@ -388,7 +386,6 @@ local function CreateStyledButton(name,text,position,colorA,colorB)
         ColorSequenceKeypoint.new(0,colorA),
         ColorSequenceKeypoint.new(1,colorB)
     })
-    gradient.Rotation=0
     gradient.Parent=button
 
     local stroke=Instance.new("UIStroke")
@@ -402,51 +399,27 @@ local function CreateStyledButton(name,text,position,colorA,colorB)
     scale.Parent=button
 
     button.MouseEnter:Connect(function()
-        TweenService:Create(
-            scale,
-            TweenInfo.new(0.2,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-            {Scale=1.025}
-        ):Play()
-        TweenService:Create(
-            stroke,
-            TweenInfo.new(0.2),
-            {Transparency=0.25}
-        ):Play()
+        TweenService:Create(scale,TweenInfo.new(0.2,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Scale=1.025}):Play()
+        TweenService:Create(stroke,TweenInfo.new(0.2),{Transparency=0.25}):Play()
     end)
 
     button.MouseLeave:Connect(function()
-        TweenService:Create(
-            scale,
-            TweenInfo.new(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-            {Scale=1}
-        ):Play()
-        TweenService:Create(
-            stroke,
-            TweenInfo.new(0.25),
-            {Transparency=0.66}
-        ):Play()
+        TweenService:Create(scale,TweenInfo.new(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Scale=1}):Play()
+        TweenService:Create(stroke,TweenInfo.new(0.25),{Transparency=0.66}):Play()
     end)
 
     button.MouseButton1Down:Connect(function()
-        TweenService:Create(
-            scale,
-            TweenInfo.new(0.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
-            {Scale=0.975}
-        ):Play()
+        TweenService:Create(scale,TweenInfo.new(0.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Scale=0.975}):Play()
     end)
 
     button.MouseButton1Up:Connect(function()
-        TweenService:Create(
-            scale,
-            TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
-            {Scale=1.025}
-        ):Play()
+        TweenService:Create(scale,TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1.025}):Play()
     end)
 
     return button,gradient,stroke
 end
 
-local ToggleButton,ToggleGradient,ToggleStroke=CreateStyledButton(
+local ToggleButton,ToggleGradient=CreateStyledButton(
     "AutomationToggle",
     "AUTOMATION: ON",
     UDim2.new(0,15,0,111),
@@ -454,7 +427,7 @@ local ToggleButton,ToggleGradient,ToggleStroke=CreateStyledButton(
     Color3.fromRGB(19,155,145)
 )
 
-local TeleportButton,TeleportGradient,TeleportStroke=CreateStyledButton(
+local TeleportButton=CreateStyledButton(
     "CubicalTeleport",
     "TELEPORT: CUBICAL",
     UDim2.new(0,15,0,156),
@@ -462,7 +435,7 @@ local TeleportButton,TeleportGradient,TeleportStroke=CreateStyledButton(
     Color3.fromRGB(23,133,169)
 )
 
-local WaypointToggleButton,WaypointGradient,WaypointStroke=CreateStyledButton(
+local WaypointToggleButton,WaypointGradient=CreateStyledButton(
     "WaypointToggle",
     "WAYPOINT AUTO-WALK: OFF",
     UDim2.new(0,15,0,201),
@@ -484,40 +457,24 @@ local function UpdateGUI()
         StatusDot.BackgroundColor3=Color3.fromRGB(92,235,192)
         StatusDotStroke.Color=Color3.fromRGB(92,235,192)
         ToggleButton.Text="AUTOMATION: ON"
-        TweenButtonGradient(
-            ToggleGradient,
-            Color3.fromRGB(12,105,100),
-            Color3.fromRGB(19,155,145)
-        )
+        TweenButtonGradient(ToggleGradient,Color3.fromRGB(12,105,100),Color3.fromRGB(19,155,145))
     else
         StatusLabel.Text="Status: PAUSED"
         StatusLabel.TextColor3=Color3.fromRGB(255,192,112)
         StatusDot.BackgroundColor3=Color3.fromRGB(255,177,91)
         StatusDotStroke.Color=Color3.fromRGB(255,177,91)
         ToggleButton.Text="AUTOMATION: OFF"
-        TweenButtonGradient(
-            ToggleGradient,
-            Color3.fromRGB(110,62,54),
-            Color3.fromRGB(169,83,72)
-        )
+        TweenButtonGradient(ToggleGradient,Color3.fromRGB(110,62,54),Color3.fromRGB(169,83,72))
     end
 end
 
 local function UpdateWaypointButton()
     if waypointRunning then
         WaypointToggleButton.Text="WAYPOINT AUTO-WALK: ON"
-        TweenButtonGradient(
-            WaypointGradient,
-            Color3.fromRGB(10,103,104),
-            Color3.fromRGB(20,150,156)
-        )
+        TweenButtonGradient(WaypointGradient,Color3.fromRGB(10,103,104),Color3.fromRGB(20,150,156))
     else
         WaypointToggleButton.Text="WAYPOINT AUTO-WALK: OFF"
-        TweenButtonGradient(
-            WaypointGradient,
-            Color3.fromRGB(19,55,103),
-            Color3.fromRGB(35,102,151)
-        )
+        TweenButtonGradient(WaypointGradient,Color3.fromRGB(19,55,103),Color3.fromRGB(35,102,151))
     end
 end
 
@@ -574,7 +531,6 @@ local function GetClosestWaypoint(position)
 
     for index,waypoint in ipairs(WAYPOINTS) do
         local distance=(position-waypoint).Magnitude
-
         if distance<closestDistance then
             closestDistance=distance
             closestIndex=index
@@ -605,7 +561,6 @@ local function StartWaypointMacro()
 
     waypointRunning=true
     waypointGeneration+=1
-
     local thisGeneration=waypointGeneration
     UpdateWaypointButton()
     print("[WAYPOINT] Auto-walk started.")
@@ -714,7 +669,6 @@ end)
 
 CloseButton.MouseButton1Click:Connect(function()
     if closed then return end
-
     closed=true
     enabled=false
 
@@ -862,7 +816,6 @@ task.spawn(function()
         if enabled then
             UpdateProximityPrompts()
         end
-
         task.wait(CHECK_INTERVAL)
     end
 end)
@@ -899,7 +852,6 @@ local function IsGuiVisible(object)
         if current:IsA("GuiObject") and not current.Visible then
             return false
         end
-
         current=current.Parent
     end
 
@@ -1132,7 +1084,6 @@ local function ClickResponse(button)
 
         if success then
             Delay(DELAYS.AfterResponse)
-
             if not button.Parent or not IsGuiVisible(button) then
                 return true
             end
@@ -1144,7 +1095,6 @@ local function ClickResponse(button)
 
         if success then
             Delay(DELAYS.AfterResponse)
-
             if not button.Parent or not IsGuiVisible(button) then
                 return true
             end
