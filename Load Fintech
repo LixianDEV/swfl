@@ -3,8 +3,14 @@ if game.PlaceId~=5104202731 then return end
 
 local Players=game:GetService("Players")
 local V=game:GetService("VirtualInputManager")
+
+repeat task.wait(0.25) until Players.LocalPlayer
+
 local p=Players.LocalPlayer
-local g=p:WaitForChild("PlayerGui")
+
+repeat task.wait(0.25) until p:FindFirstChild("PlayerGui")
+
+local g=p:FindFirstChild("PlayerGui")
 
 print("Functional!")
 
