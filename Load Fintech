@@ -1,21 +1,40 @@
 
 if game.PlaceId~=5104202731 then return end
+
+repeat task.wait(0.5) until game:IsLoaded()
+
 local Players=game:GetService("Players")
 local V=game:GetService("VirtualInputManager")
-local p=Players.LocalPlayer or Players.PlayerAdded:Wait()
+
+local p
+repeat
+    p=Players.LocalPlayer
+    task.wait(0.5)
+until p
+
 local g=p:WaitForChild("PlayerGui")
 print("Functional!")
+
 task.wait(90)
+
 V:SendMouseMoveEvent(1865,1191,game)
 task.wait(0.2)
 V:SendMouseButtonEvent(1865,1191,0,true,game,0)
 task.wait(0.15)
 V:SendMouseButtonEvent(1865,1191,0,false,game,0)
+
 task.wait(15)
-local t=g:WaitForChild("TopBar").MainFrame.ScaleFrame
+
+local t=g:WaitForChild("TopBar"):WaitForChild("MainFrame"):WaitForChild("ScaleFrame")
 local f=t.JobsPage.JobsContent.JobsList.JobsScroll.Fintech
-for _,b in ipairs({t.TopBar.Bar.JobsButton,f.JobButton,f.JobCanvas.JobInfo.JobData.NavigateButton}) do
+
+for _,b in ipairs({
+    t.TopBar.Bar.JobsButton,
+    f.JobButton,
+    f.JobCanvas.JobInfo.JobData.NavigateButton
+}) do
     firesignal(b.Activated)
     task.wait(1)
 end
+
 loadstring(game:HttpGet("https://raw.githubusercontent.com/slothkingdomhq-arch/swfl/refs/heads/main/Fintech"))()
