@@ -516,6 +516,26 @@ TeleportButton.MouseButton1Click:Connect(function()
     task.spawn(TeleportToCubical)
 end)
 
+
+task.wait(0.25)
+
+local camera = workspace.CurrentCamera
+local character = player.Character or player.CharacterAdded:Wait()
+local root = character:WaitForChild("HumanoidRootPart")
+
+camera.CameraType = Enum.CameraType.Custom
+camera.CameraSubject = character:WaitForChild("Humanoid")
+camera.CFrame = CFrame.lookAt(
+    root.Position + Vector3.new(0, 35, 0),
+    root.Position
+)
+
+player.CameraMaxZoomDistance = 20
+player.CameraMinZoomDistance = 10
+player.CameraMode = Enum.CameraMode.Classic
+player.CameraMinZoomDistance = 10
+player.CameraMaxZoomDistance = 20
+
 -- WAYPOINT AUTO-WALK
 
 local function GetWaypointCharacter()
