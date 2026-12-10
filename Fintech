@@ -14,7 +14,7 @@ local playerGui=player:WaitForChild("PlayerGui")
 local ACTION_DELAY=0.65
 local DETECTION_RANGE=10
 local CHECK_INTERVAL=0.15
-local CUBICAL_POSITION=Vector3.new(-1262, 144, 670)
+local CUBICAL_POSITION=Vector3.new(-1262,144,670)
 
 local WAYPOINTS={
     Vector3.new(-1273,144,655),
@@ -39,6 +39,19 @@ local DELAYS={
     AfterSitting=0.8,
     BetweenTasks=0.5,
     InputPress=0.15
+}
+
+local THEME={
+    Midnight=Color3.fromRGB(8,17,32),
+    DeepNavy=Color3.fromRGB(10,27,48),
+    Ocean=Color3.fromRGB(13,65,99),
+    SeaBlue=Color3.fromRGB(17,119,157),
+    Cyan=Color3.fromRGB(62,195,216),
+    Ice=Color3.fromRGB(155,230,238),
+    White=Color3.fromRGB(235,248,255),
+    Muted=Color3.fromRGB(139,174,195),
+    Green=Color3.fromRGB(65,205,165),
+    Red=Color3.fromRGB(220,95,110)
 }
 
 local function Delay(value)
@@ -135,171 +148,438 @@ local ScreenGui=Instance.new("ScreenGui")
 ScreenGui.Name="FintechAutomationGUI"
 ScreenGui.ResetOnSpawn=false
 ScreenGui.DisplayOrder=999
+ScreenGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent=playerGui
 
 local MainFrame=Instance.new("Frame")
-MainFrame.Size=UDim2.new(0,300,0,245)
-MainFrame.Position=UDim2.new(0.5,-150,0.5,-122)
-MainFrame.BackgroundColor3=Color3.fromRGB(24,26,32)
+MainFrame.Size=UDim2.new(0,320,0,260)
+MainFrame.Position=UDim2.new(0.5,-160,0.5,-130)
+MainFrame.BackgroundColor3=THEME.Midnight
 MainFrame.BorderSizePixel=0
 MainFrame.Active=true
+MainFrame.ClipsDescendants=true
 MainFrame.Parent=ScreenGui
 
 local FrameCorner=Instance.new("UICorner")
-FrameCorner.CornerRadius=UDim.new(0,10)
+FrameCorner.CornerRadius=UDim.new(0,13)
 FrameCorner.Parent=MainFrame
 
+local FrameGradient=Instance.new("UIGradient")
+FrameGradient.Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,THEME.Midnight),
+    ColorSequenceKeypoint.new(0.45,THEME.DeepNavy),
+    ColorSequenceKeypoint.new(1,THEME.Ocean)
+})
+FrameGradient.Rotation=135
+FrameGradient.Parent=MainFrame
+
 local FrameStroke=Instance.new("UIStroke")
-FrameStroke.Color=Color3.fromRGB(65,70,85)
-FrameStroke.Thickness=1.3
+FrameStroke.Color=THEME.SeaBlue
+FrameStroke.Thickness=1.4
+FrameStroke.Transparency=0.2
 FrameStroke.Parent=MainFrame
 
+--==================================================
+-- ANIMATED OCEAN BACKGROUND
+--==================================================
+
+local Background=Instance.new("Frame")
+Background.Name="AnimatedOcean"
+Background.Size=UDim2.new(1,0,1,0)
+Background.BackgroundTransparency=1
+Background.BorderSizePixel=0
+Background.ClipsDescendants=true
+Background.ZIndex=1
+Background.Parent=MainFrame
+
+local BackgroundCorner=Instance.new("UICorner")
+BackgroundCorner.CornerRadius=UDim.new(0,13)
+BackgroundCorner.Parent=Background
+
+local function CreateWave(name,color,rotation,transparency)
+    local wave=Instance.new("Frame")
+    wave.Name=name
+    wave.Size=UDim2.new(1.8,0,1.5,0)
+    wave.Position=UDim2.new(-0.4,0,-0.25,0)
+    wave.BackgroundColor3=color
+    wave.BackgroundTransparency=transparency
+    wave.BorderSizePixel=0
+    wave.ZIndex=1
+    wave.Parent=Background
+
+    local corner=Instance.new("UICorner")
+    corner.CornerRadius=UDim.new(0,100)
+    corner.Parent=wave
+
+    local gradient=Instance.new("UIGradient")
+    gradient.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,color),
+        ColorSequenceKeypoint.new(0.5,THEME.Cyan),
+        ColorSequenceKeypoint.new(1,THEME.Ocean)
+    })
+    gradient.Transparency=NumberSequence.new({
+        NumberSequenceKeypoint.new(0,0.95),
+        NumberSequenceKeypoint.new(0.5,0.76),
+        NumberSequenceKeypoint.new(1,0.95)
+    })
+    gradient.Rotation=rotation
+    gradient.Parent=wave
+
+    return wave,gradient
+end
+
+local Wave1,WaveGradient1=CreateWave(
+    "OceanWave1",THEME.SeaBlue,35,0.5
+)
+
+local Wave2,WaveGradient2=CreateWave(
+    "OceanWave2",THEME.Cyan,-35,0.65
+)
+
+Wave1.Position=UDim2.new(-0.4,0,0.2,0)
+Wave2.Position=UDim2.new(-0.4,0,-0.5,0)
+
+local WaveTween1=TweenService:Create(
+    WaveGradient1,
+    TweenInfo.new(12,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+    {Offset=Vector2.new(0.8,0.3),Rotation=145}
+)
+
+local WaveTween2=TweenService:Create(
+    WaveGradient2,
+    TweenInfo.new(16,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+    {Offset=Vector2.new(-0.8,-0.3),Rotation=145}
+)
+
+WaveTween1:Play()
+WaveTween2:Play()
+
+local Glow=Instance.new("Frame")
+Glow.Name="OceanGlow"
+Glow.Size=UDim2.new(0,190,0,190)
+Glow.Position=UDim2.new(0.7,-95,0.65,-95)
+Glow.BackgroundColor3=THEME.SeaBlue
+Glow.BackgroundTransparency=0.88
+Glow.BorderSizePixel=0
+Glow.ZIndex=1
+Glow.Parent=Background
+
+local GlowCorner=Instance.new("UICorner")
+GlowCorner.CornerRadius=UDim.new(1,0)
+GlowCorner.Parent=Glow
+
+local GlowGradient=Instance.new("UIGradient")
+GlowGradient.Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,THEME.Cyan),
+    ColorSequenceKeypoint.new(1,THEME.Ocean)
+})
+GlowGradient.Parent=Glow
+
+TweenService:Create(
+    Glow,
+    TweenInfo.new(5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+    {
+        Position=UDim2.new(0.3,-95,0.4,-95),
+        BackgroundTransparency=0.94
+    }
+):Play()
+
+--==================================================
+-- TOP BAR
+--==================================================
+
 local TopBar=Instance.new("Frame")
-TopBar.Size=UDim2.new(1,0,0,38)
-TopBar.BackgroundColor3=Color3.fromRGB(32,35,43)
+TopBar.Size=UDim2.new(1,0,0,42)
+TopBar.BackgroundColor3=THEME.DeepNavy
+TopBar.BackgroundTransparency=0.12
 TopBar.BorderSizePixel=0
 TopBar.Active=true
+TopBar.ZIndex=3
 TopBar.Parent=MainFrame
 
 local TopCorner=Instance.new("UICorner")
-TopCorner.CornerRadius=UDim.new(0,10)
+TopCorner.CornerRadius=UDim.new(0,13)
 TopCorner.Parent=TopBar
 
+local TopGradient=Instance.new("UIGradient")
+TopGradient.Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(12,34,55)),
+    ColorSequenceKeypoint.new(0.5,Color3.fromRGB(15,70,98)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(13,43,70))
+})
+TopGradient.Rotation=0
+TopGradient.Parent=TopBar
+
 local TopCover=Instance.new("Frame")
-TopCover.Size=UDim2.new(1,0,0,10)
-TopCover.Position=UDim2.new(0,0,1,-10)
-TopCover.BackgroundColor3=TopBar.BackgroundColor3
+TopCover.Size=UDim2.new(1,0,0,12)
+TopCover.Position=UDim2.new(0,0,1,-12)
+TopCover.BackgroundColor3=Color3.fromRGB(15,54,78)
+TopCover.BackgroundTransparency=0.15
 TopCover.BorderSizePixel=0
+TopCover.ZIndex=3
 TopCover.Parent=TopBar
 
 local Title=Instance.new("TextLabel")
-Title.Size=UDim2.new(1,-80,1,0)
-Title.Position=UDim2.new(0,12,0,0)
+Title.Size=UDim2.new(1,-90,1,0)
+Title.Position=UDim2.new(0,15,0,0)
 Title.BackgroundTransparency=1
 Title.Text="FINTECH AUTOMATION"
-Title.TextColor3=Color3.fromRGB(235,238,245)
+Title.TextColor3=THEME.White
 Title.TextSize=13
 Title.Font=Enum.Font.GothamBold
 Title.TextXAlignment=Enum.TextXAlignment.Left
+Title.ZIndex=4
 Title.Parent=TopBar
 
+local TitleGradient=Instance.new("UIGradient")
+TitleGradient.Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,THEME.White),
+    ColorSequenceKeypoint.new(1,THEME.Ice)
+})
+TitleGradient.Parent=Title
+
 local CloseButton=Instance.new("TextButton")
-CloseButton.Size=UDim2.new(0,28,0,26)
-CloseButton.Position=UDim2.new(1,-34,0,6)
-CloseButton.BackgroundColor3=Color3.fromRGB(180,55,60)
+CloseButton.Size=UDim2.new(0,28,0,27)
+CloseButton.Position=UDim2.new(1,-37,0,7)
+CloseButton.BackgroundColor3=Color3.fromRGB(130,48,70)
 CloseButton.Text="X"
-CloseButton.TextColor3=Color3.fromRGB(255,255,255)
-CloseButton.TextSize=13
+CloseButton.TextColor3=THEME.White
+CloseButton.TextSize=12
 CloseButton.Font=Enum.Font.GothamBold
 CloseButton.BorderSizePixel=0
+CloseButton.AutoButtonColor=false
+CloseButton.ZIndex=4
 CloseButton.Parent=TopBar
 
 local CloseCorner=Instance.new("UICorner")
-CloseCorner.CornerRadius=UDim.new(0,6)
+CloseCorner.CornerRadius=UDim.new(0,7)
 CloseCorner.Parent=CloseButton
 
+local CloseGradient=Instance.new("UIGradient")
+CloseGradient.Color=ColorSequence.new({
+    Color3.fromRGB(175,65,90),
+    Color3.fromRGB(100,40,65)
+})
+CloseGradient.Rotation=90
+CloseGradient.Parent=CloseButton
+
+--==================================================
+-- STATUS
+--==================================================
+
 local StatusLabel=Instance.new("TextLabel")
-StatusLabel.Size=UDim2.new(1,-24,0,27)
-StatusLabel.Position=UDim2.new(0,12,0,51)
+StatusLabel.Size=UDim2.new(1,-30,0,27)
+StatusLabel.Position=UDim2.new(0,15,0,54)
 StatusLabel.BackgroundTransparency=1
-StatusLabel.Text="Status: RUNNING"
-StatusLabel.TextColor3=Color3.fromRGB(80,220,130)
+StatusLabel.Text="STATUS  /  RUNNING"
+StatusLabel.TextColor3=THEME.Green
 StatusLabel.TextSize=13
-StatusLabel.Font=Enum.Font.GothamSemibold
+StatusLabel.Font=Enum.Font.GothamBold
 StatusLabel.TextXAlignment=Enum.TextXAlignment.Left
+StatusLabel.ZIndex=4
 StatusLabel.Parent=MainFrame
 
 local Description=Instance.new("TextLabel")
-Description.Size=UDim2.new(1,-24,0,20)
-Description.Position=UDim2.new(0,12,0,77)
+Description.Size=UDim2.new(1,-30,0,20)
+Description.Position=UDim2.new(0,15,0,80)
 Description.BackgroundTransparency=1
-Description.Text="Fintech automation and prompt control."
-Description.TextColor3=Color3.fromRGB(155,160,175)
-Description.TextSize=11
+Description.Text="Oceanic control interface  •  Midnight edition"
+Description.TextColor3=THEME.Muted
+Description.TextSize=10
 Description.Font=Enum.Font.Gotham
 Description.TextXAlignment=Enum.TextXAlignment.Left
+Description.ZIndex=4
 Description.Parent=MainFrame
 
-local ToggleButton=Instance.new("TextButton")
-ToggleButton.Size=UDim2.new(1,-24,0,35)
-ToggleButton.Position=UDim2.new(0,12,0,105)
-ToggleButton.BackgroundColor3=Color3.fromRGB(40,155,95)
-ToggleButton.Text="AUTOMATION: ON"
-ToggleButton.TextColor3=Color3.fromRGB(255,255,255)
-ToggleButton.TextSize=13
-ToggleButton.Font=Enum.Font.GothamBold
-ToggleButton.BorderSizePixel=0
-ToggleButton.Parent=MainFrame
+--==================================================
+-- BUTTON CREATION
+--==================================================
 
-local ToggleCorner=Instance.new("UICorner")
-ToggleCorner.CornerRadius=UDim.new(0,7)
-ToggleCorner.Parent=ToggleButton
+local function CreateButton(name,text,position,color1,color2)
+    local button=Instance.new("TextButton")
+    button.Name=name
+    button.Size=UDim2.new(1,-30,0,37)
+    button.Position=position
+    button.BackgroundColor3=color1
+    button.Text=text
+    button.TextColor3=THEME.White
+    button.TextSize=12
+    button.Font=Enum.Font.GothamBold
+    button.BorderSizePixel=0
+    button.AutoButtonColor=false
+    button.ZIndex=4
+    button.Parent=MainFrame
 
-local TeleportButton=Instance.new("TextButton")
-TeleportButton.Size=UDim2.new(1,-24,0,35)
-TeleportButton.Position=UDim2.new(0,12,0,148)
-TeleportButton.BackgroundColor3=Color3.fromRGB(65,105,170)
-TeleportButton.Text="TELEPORT: CUBICAL"
-TeleportButton.TextColor3=Color3.fromRGB(255,255,255)
-TeleportButton.TextSize=12
-TeleportButton.Font=Enum.Font.GothamBold
-TeleportButton.BorderSizePixel=0
-TeleportButton.Parent=MainFrame
+    local corner=Instance.new("UICorner")
+    corner.CornerRadius=UDim.new(0,8)
+    corner.Parent=button
 
-local TeleportCorner=Instance.new("UICorner")
-TeleportCorner.CornerRadius=UDim.new(0,7)
-TeleportCorner.Parent=TeleportButton
+    local gradient=Instance.new("UIGradient")
+    gradient.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,color1),
+        ColorSequenceKeypoint.new(1,color2)
+    })
+    gradient.Rotation=0
+    gradient.Parent=button
 
-local WaypointToggleButton=Instance.new("TextButton")
-WaypointToggleButton.Size=UDim2.new(1,-24,0,35)
-WaypointToggleButton.Position=UDim2.new(0,12,0,191)
-WaypointToggleButton.BackgroundColor3=Color3.fromRGB(65,95,180)
-WaypointToggleButton.Text="WAYPOINT AUTO-WALK: OFF"
-WaypointToggleButton.TextColor3=Color3.fromRGB(255,255,255)
-WaypointToggleButton.TextSize=12
-WaypointToggleButton.Font=Enum.Font.GothamBold
-WaypointToggleButton.BorderSizePixel=0
-WaypointToggleButton.Parent=MainFrame
+    local stroke=Instance.new("UIStroke")
+    stroke.Color=color2
+    stroke.Thickness=1
+    stroke.Transparency=0.45
+    stroke.Parent=button
 
-local WaypointToggleCorner=Instance.new("UICorner")
-WaypointToggleCorner.CornerRadius=UDim.new(0,7)
-WaypointToggleCorner.Parent=WaypointToggleButton
+    local scale=Instance.new("UIScale")
+    scale.Scale=1
+    scale.Parent=button
+
+    button.MouseEnter:Connect(function()
+        TweenService:Create(
+            scale,
+            TweenInfo.new(0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            {Scale=1.025}
+        ):Play()
+
+        TweenService:Create(
+            stroke,
+            TweenInfo.new(0.22),
+            {Transparency=0.05,Thickness=1.5}
+        ):Play()
+
+        TweenService:Create(
+            gradient,
+            TweenInfo.new(0.4,Enum.EasingStyle.Sine),
+            {Rotation=35}
+        ):Play()
+    end)
+
+    button.MouseLeave:Connect(function()
+        TweenService:Create(
+            scale,
+            TweenInfo.new(0.3,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            {Scale=1}
+        ):Play()
+
+        TweenService:Create(
+            stroke,
+            TweenInfo.new(0.3),
+            {Transparency=0.45,Thickness=1}
+        ):Play()
+
+        TweenService:Create(
+            gradient,
+            TweenInfo.new(0.5,Enum.EasingStyle.Sine),
+            {Rotation=0}
+        ):Play()
+    end)
+
+    button.MouseButton1Down:Connect(function()
+        TweenService:Create(
+            scale,
+            TweenInfo.new(0.1),
+            {Scale=0.975}
+        ):Play()
+    end)
+
+    button.MouseButton1Up:Connect(function()
+        TweenService:Create(
+            scale,
+            TweenInfo.new(0.2,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+            {Scale=1.025}
+        ):Play()
+    end)
+
+    return button,gradient,stroke
+end
+
+local ToggleButton,ToggleGradient,ToggleStroke=CreateButton(
+    "AutomationToggle",
+    "AUTOMATION: ON",
+    UDim2.new(0,15,0,112),
+    Color3.fromRGB(13,125,111),
+    Color3.fromRGB(35,190,175)
+)
+
+local TeleportButton,TeleportGradient=CreateButton(
+    "CubicalTeleport",
+    "TELEPORT: CUBICAL",
+    UDim2.new(0,15,0,158),
+    Color3.fromRGB(13,85,135),
+    Color3.fromRGB(35,160,195)
+)
+
+local WaypointToggleButton,WaypointGradient=CreateButton(
+    "WaypointToggle",
+    "WAYPOINT AUTO-WALK: OFF",
+    UDim2.new(0,15,0,204),
+    Color3.fromRGB(20,60,115),
+    Color3.fromRGB(35,115,170)
+)
 
 --==================================================
--- GUI UPDATES
+-- GUI ANIMATIONS
 --==================================================
 
 local function UpdateGUI()
     if enabled then
-        StatusLabel.Text="Status: RUNNING"
-        StatusLabel.TextColor3=Color3.fromRGB(80,220,130)
+        StatusLabel.Text="STATUS  /  RUNNING"
+        StatusLabel.TextColor3=THEME.Green
         ToggleButton.Text="AUTOMATION: ON"
 
-        TweenService:Create(ToggleButton,TweenInfo.new(0.2),{
-            BackgroundColor3=Color3.fromRGB(40,155,95)
-        }):Play()
+        TweenService:Create(
+            ToggleGradient,
+            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            {
+                Color=ColorSequence.new({
+                    ColorSequenceKeypoint.new(0,Color3.fromRGB(13,125,111)),
+                    ColorSequenceKeypoint.new(1,Color3.fromRGB(35,190,175))
+                })
+            }
+        ):Play()
     else
-        StatusLabel.Text="Status: PAUSED"
-        StatusLabel.TextColor3=Color3.fromRGB(235,170,65)
+        StatusLabel.Text="STATUS  /  PAUSED"
+        StatusLabel.TextColor3=Color3.fromRGB(240,185,105)
         ToggleButton.Text="AUTOMATION: OFF"
 
-        TweenService:Create(ToggleButton,TweenInfo.new(0.2),{
-            BackgroundColor3=Color3.fromRGB(170,75,65)
-        }):Play()
+        TweenService:Create(
+            ToggleGradient,
+            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            {
+                Color=ColorSequence.new({
+                    ColorSequenceKeypoint.new(0,Color3.fromRGB(125,65,70)),
+                    ColorSequenceKeypoint.new(1,Color3.fromRGB(190,95,100))
+                })
+            }
+        ):Play()
     end
 end
 
 local function UpdateWaypointButton()
     if waypointRunning then
         WaypointToggleButton.Text="WAYPOINT AUTO-WALK: ON"
-        TweenService:Create(WaypointToggleButton,TweenInfo.new(0.2),{
-            BackgroundColor3=Color3.fromRGB(40,145,100)
-        }):Play()
+
+        TweenService:Create(
+            WaypointGradient,
+            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            {
+                Color=ColorSequence.new({
+                    ColorSequenceKeypoint.new(0,Color3.fromRGB(13,125,111)),
+                    ColorSequenceKeypoint.new(1,Color3.fromRGB(35,190,175))
+                })
+            }
+        ):Play()
     else
         WaypointToggleButton.Text="WAYPOINT AUTO-WALK: OFF"
-        TweenService:Create(WaypointToggleButton,TweenInfo.new(0.2),{
-            BackgroundColor3=Color3.fromRGB(65,95,180)
-        }):Play()
+
+        TweenService:Create(
+            WaypointGradient,
+            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            {
+                Color=ColorSequence.new({
+                    ColorSequenceKeypoint.new(0,Color3.fromRGB(20,60,115)),
+                    ColorSequenceKeypoint.new(1,Color3.fromRGB(35,115,170))
+                })
+            }
+        ):Play()
     end
 end
 
@@ -340,6 +620,14 @@ local function TeleportToCubical()
     warn("[TELEPORT] HumanoidRootPart not found.")
     return false
 end
+
+TeleportButton.MouseButton1Click:Connect(function()
+    if closed then return end
+
+    task.spawn(function()
+        TeleportToCubical()
+    end)
+end)
 
 --==================================================
 -- WAYPOINT AUTO-WALK
@@ -501,6 +789,36 @@ WaypointToggleButton.MouseButton1Click:Connect(function()
     end
 end)
 
+--==================================================
+-- CLOSE GUI
+--==================================================
+
+CloseButton.MouseEnter:Connect(function()
+    TweenService:Create(
+        CloseGradient,
+        TweenInfo.new(0.25),
+        {
+            Color=ColorSequence.new({
+                Color3.fromRGB(220,80,105),
+                Color3.fromRGB(150,45,75)
+            })
+        }
+    ):Play()
+end)
+
+CloseButton.MouseLeave:Connect(function()
+    TweenService:Create(
+        CloseGradient,
+        TweenInfo.new(0.3),
+        {
+            Color=ColorSequence.new({
+                Color3.fromRGB(175,65,90),
+                Color3.fromRGB(100,40,65)
+            })
+        }
+    ):Play()
+end)
+
 CloseButton.MouseButton1Click:Connect(function()
     if closed then return end
 
@@ -511,6 +829,16 @@ CloseButton.MouseButton1Click:Connect(function()
         StopWaypointMacro()
     end
 
+    TweenService:Create(
+        MainFrame,
+        TweenInfo.new(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.In),
+        {
+            Size=UDim2.new(0,290,0,220),
+            BackgroundTransparency=1
+        }
+    ):Play()
+
+    task.wait(0.27)
     ScreenGui:Destroy()
 end)
 
@@ -590,6 +918,10 @@ end)
 local function RegisterPrompt(object)
     if object:IsA("ProximityPrompt") then
         Prompts[object]=true
+
+        if object.ActionText=="Sit" then
+            object.RequiresLineOfSight=false
+        end
     end
 end
 
@@ -633,6 +965,10 @@ local function UpdateProximityPrompts()
         if not prompt.Parent then
             Prompts[prompt]=nil
             continue
+        end
+
+        if prompt.ActionText=="Sit" and prompt.RequiresLineOfSight then
+            prompt.RequiresLineOfSight=false
         end
 
         local position=GetPromptPosition(prompt)
@@ -1247,8 +1583,10 @@ end
 
 print("[STARTUP] Fintech IT automation initialized.")
 print("[PROMPTS] Automatic prompt HoldDuration reduction enabled.")
+print("[PROMPTS] Sit prompt line-of-sight disabled.")
 print("[TELEPORT] Cubical teleport button initialized.")
 print("[WAYPOINT] Separate waypoint auto-walk toggle initialized.")
+print("[GUI] Midnight ocean interface initialized.")
 
 task.spawn(function()
     while not closed do
