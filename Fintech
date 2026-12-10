@@ -7,15 +7,10 @@ local TweenService=game:GetService("TweenService")
 local player=Players.LocalPlayer
 local playerGui=player:WaitForChild("PlayerGui")
 
---==================================================
--- CONFIGURATION
---==================================================
-
 local ACTION_DELAY=0.65
 local DETECTION_RANGE=10
 local CHECK_INTERVAL=0.15
 local CUBICAL_POSITION=Vector3.new(-1262,144,670)
-
 local WAYPOINTS={
     Vector3.new(-1273,144,655),
     Vector3.new(-1276,144,701),
@@ -23,12 +18,10 @@ local WAYPOINTS={
     Vector3.new(-1276,144,701),
     Vector3.new(-1273,144,655)
 }
-
 local STUCK_CHECK_INTERVAL=1
 local STUCK_THRESHOLD=0.75
 local MIN_MOVEMENT=0.35
 local WAYPOINT_DISTANCE=4
-
 local DELAYS={
     AfterPrompt=0.5,
     AfterResponse=0.8,
@@ -41,37 +34,16 @@ local DELAYS={
     InputPress=0.15
 }
 
-local THEME={
-    Midnight=Color3.fromRGB(8,17,32),
-    DeepNavy=Color3.fromRGB(10,27,48),
-    Ocean=Color3.fromRGB(13,65,99),
-    SeaBlue=Color3.fromRGB(17,119,157),
-    Cyan=Color3.fromRGB(62,195,216),
-    Ice=Color3.fromRGB(155,230,238),
-    White=Color3.fromRGB(235,248,255),
-    Muted=Color3.fromRGB(139,174,195),
-    Green=Color3.fromRGB(65,205,165),
-    Red=Color3.fromRGB(220,95,110)
-}
-
 local function Delay(value)
     task.wait(value or ACTION_DELAY)
 end
 
-local PROMPT_PATH={
-    "ProximityPrompts",
-    "Prompt",
-    "Frame",
-    "TextFrame",
-    "ActionText"
-}
-
+local PROMPT_PATH={"ProximityPrompts","Prompt","Frame","TextFrame","ActionText"}
 local JOB_UI=playerGui:WaitForChild("JobUI")
 local FINTECH=JOB_UI.Static.Fintech.IT
 local MESSAGE_RESPONSE=FINTECH.MessageResponse
 local MESSAGE_PATH=MESSAGE_RESPONSE.Message.Message
 local RESPONSES_PATH=MESSAGE_RESPONSE.Responses
-
 local DESKS={
     Vector3.new(-1262,146,673),
     Vector3.new(-1263,146,682),
@@ -83,24 +55,18 @@ local currentDesk=1
 local enabled=true
 local busy=false
 local closed=false
-
 local waypointRunning=false
 local waypointAutoFix=true
 local waypointIndex=1
 local waypointGeneration=0
-
 local Prompts={}
 
-local BAD_WORDS={
-    "Shred","Print","UPS","Health","Battery","Back to your desk","Take one over"
-}
-
+local BAD_WORDS={"Shred","Print","UPS","Health","Battery","Back to your desk","Take one over"}
 local GOOD_WORDS={
     "Merchant","Checkout","Test","Application","Flagged","Payments",
     "Chargeback","Case","Receipt","Highlighted","Error","Code",
     "Shortcut","Dashboard","Restart","Transaction","OS","Date"
 }
-
 local DENIAL_PHRASES={
     "Isn't that a job for the new hires?",
     "Can we run the test later?",
@@ -126,7 +92,6 @@ local DENIAL_PHRASES={
     "lazy bones",
     "I'm a little busy at the moment"
 }
-
 local ACCEPTANCE_PHRASES={
     "on it",
     "Will do",
@@ -140,292 +105,296 @@ local ACCEPTANCE_PHRASES={
     "Press Ctrl+C"
 }
 
---==================================================
 -- GUI
---==================================================
 
 local ScreenGui=Instance.new("ScreenGui")
 ScreenGui.Name="FintechAutomationGUI"
 ScreenGui.ResetOnSpawn=false
 ScreenGui.DisplayOrder=999
-ScreenGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent=playerGui
 
 local MainFrame=Instance.new("Frame")
+MainFrame.Name="MainFrame"
 MainFrame.Size=UDim2.new(0,320,0,260)
 MainFrame.Position=UDim2.new(0.5,-160,0.5,-130)
-MainFrame.BackgroundColor3=THEME.Midnight
+MainFrame.BackgroundColor3=Color3.fromRGB(5,17,30)
 MainFrame.BorderSizePixel=0
 MainFrame.Active=true
 MainFrame.ClipsDescendants=true
+MainFrame.ZIndex=1
 MainFrame.Parent=ScreenGui
 
 local FrameCorner=Instance.new("UICorner")
-FrameCorner.CornerRadius=UDim.new(0,13)
+FrameCorner.CornerRadius=UDim.new(0,15)
 FrameCorner.Parent=MainFrame
 
 local FrameGradient=Instance.new("UIGradient")
 FrameGradient.Color=ColorSequence.new({
-    ColorSequenceKeypoint.new(0,THEME.Midnight),
-    ColorSequenceKeypoint.new(0.45,THEME.DeepNavy),
-    ColorSequenceKeypoint.new(1,THEME.Ocean)
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(4,15,29)),
+    ColorSequenceKeypoint.new(0.48,Color3.fromRGB(8,32,52)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(10,53,72))
 })
 FrameGradient.Rotation=135
 FrameGradient.Parent=MainFrame
 
 local FrameStroke=Instance.new("UIStroke")
-FrameStroke.Color=THEME.SeaBlue
-FrameStroke.Thickness=1.4
-FrameStroke.Transparency=0.2
+FrameStroke.Color=Color3.fromRGB(56,163,190)
+FrameStroke.Thickness=1.5
+FrameStroke.Transparency=0.12
 FrameStroke.Parent=MainFrame
 
---==================================================
--- ANIMATED OCEAN BACKGROUND
---==================================================
-
-local Background=Instance.new("Frame")
-Background.Name="AnimatedOcean"
-Background.Size=UDim2.new(1,0,1,0)
-Background.BackgroundTransparency=1
-Background.BorderSizePixel=0
-Background.ClipsDescendants=true
-Background.ZIndex=1
-Background.Parent=MainFrame
-
-local BackgroundCorner=Instance.new("UICorner")
-BackgroundCorner.CornerRadius=UDim.new(0,13)
-BackgroundCorner.Parent=Background
-
-local function CreateWave(name,color,rotation,transparency)
-    local wave=Instance.new("Frame")
-    wave.Name=name
-    wave.Size=UDim2.new(1.8,0,1.5,0)
-    wave.Position=UDim2.new(-0.4,0,-0.25,0)
-    wave.BackgroundColor3=color
-    wave.BackgroundTransparency=transparency
-    wave.BorderSizePixel=0
-    wave.ZIndex=1
-    wave.Parent=Background
-
-    local corner=Instance.new("UICorner")
-    corner.CornerRadius=UDim.new(0,100)
-    corner.Parent=wave
-
-    local gradient=Instance.new("UIGradient")
-    gradient.Color=ColorSequence.new({
-        ColorSequenceKeypoint.new(0,color),
-        ColorSequenceKeypoint.new(0.5,THEME.Cyan),
-        ColorSequenceKeypoint.new(1,THEME.Ocean)
-    })
-    gradient.Transparency=NumberSequence.new({
-        NumberSequenceKeypoint.new(0,0.95),
-        NumberSequenceKeypoint.new(0.5,0.76),
-        NumberSequenceKeypoint.new(1,0.95)
-    })
-    gradient.Rotation=rotation
-    gradient.Parent=wave
-
-    return wave,gradient
-end
-
-local Wave1,WaveGradient1=CreateWave(
-    "OceanWave1",THEME.SeaBlue,35,0.5
-)
-
-local Wave2,WaveGradient2=CreateWave(
-    "OceanWave2",THEME.Cyan,-35,0.65
-)
-
-Wave1.Position=UDim2.new(-0.4,0,0.2,0)
-Wave2.Position=UDim2.new(-0.4,0,-0.5,0)
-
-local WaveTween1=TweenService:Create(
-    WaveGradient1,
-    TweenInfo.new(12,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
-    {Offset=Vector2.new(0.8,0.3),Rotation=145}
-)
-
-local WaveTween2=TweenService:Create(
-    WaveGradient2,
-    TweenInfo.new(16,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
-    {Offset=Vector2.new(-0.8,-0.3),Rotation=145}
-)
-
-WaveTween1:Play()
-WaveTween2:Play()
-
-local Glow=Instance.new("Frame")
-Glow.Name="OceanGlow"
-Glow.Size=UDim2.new(0,190,0,190)
-Glow.Position=UDim2.new(0.7,-95,0.65,-95)
-Glow.BackgroundColor3=THEME.SeaBlue
-Glow.BackgroundTransparency=0.88
-Glow.BorderSizePixel=0
-Glow.ZIndex=1
-Glow.Parent=Background
+local BackgroundGlow=Instance.new("Frame")
+BackgroundGlow.Name="BackgroundGlow"
+BackgroundGlow.Size=UDim2.new(1.5,0,0.8,0)
+BackgroundGlow.Position=UDim2.new(-0.25,0,0.42,0)
+BackgroundGlow.BackgroundColor3=Color3.fromRGB(14,103,133)
+BackgroundGlow.BackgroundTransparency=0.77
+BackgroundGlow.BorderSizePixel=0
+BackgroundGlow.Rotation=-12
+BackgroundGlow.ZIndex=1
+BackgroundGlow.Parent=MainFrame
 
 local GlowCorner=Instance.new("UICorner")
 GlowCorner.CornerRadius=UDim.new(1,0)
-GlowCorner.Parent=Glow
+GlowCorner.Parent=BackgroundGlow
 
 local GlowGradient=Instance.new("UIGradient")
 GlowGradient.Color=ColorSequence.new({
-    ColorSequenceKeypoint.new(0,THEME.Cyan),
-    ColorSequenceKeypoint.new(1,THEME.Ocean)
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(5,24,43)),
+    ColorSequenceKeypoint.new(0.5,Color3.fromRGB(31,153,179)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(5,24,43))
 })
-GlowGradient.Parent=Glow
+GlowGradient.Transparency=NumberSequence.new({
+    NumberSequenceKeypoint.new(0,0.8),
+    NumberSequenceKeypoint.new(0.5,0.22),
+    NumberSequenceKeypoint.new(1,0.8)
+})
+GlowGradient.Rotation=15
+GlowGradient.Parent=BackgroundGlow
 
-TweenService:Create(
-    Glow,
-    TweenInfo.new(5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+local BackgroundWave=Instance.new("Frame")
+BackgroundWave.Name="BackgroundWave"
+BackgroundWave.Size=UDim2.new(1.6,0,0.48,0)
+BackgroundWave.Position=UDim2.new(-0.3,0,0.68,0)
+BackgroundWave.BackgroundColor3=Color3.fromRGB(15,91,125)
+BackgroundWave.BackgroundTransparency=0.83
+BackgroundWave.BorderSizePixel=0
+BackgroundWave.Rotation=8
+BackgroundWave.ZIndex=1
+BackgroundWave.Parent=MainFrame
+
+local WaveCorner=Instance.new("UICorner")
+WaveCorner.CornerRadius=UDim.new(1,0)
+WaveCorner.Parent=BackgroundWave
+
+local WaveGradient=Instance.new("UIGradient")
+WaveGradient.Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(3,25,43)),
+    ColorSequenceKeypoint.new(0.5,Color3.fromRGB(42,175,194)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(3,25,43))
+})
+WaveGradient.Transparency=NumberSequence.new({
+    NumberSequenceKeypoint.new(0,0.8),
+    NumberSequenceKeypoint.new(0.5,0.15),
+    NumberSequenceKeypoint.new(1,0.8)
+})
+WaveGradient.Parent=BackgroundWave
+
+local WaveTween=TweenService:Create(
+    BackgroundWave,
+    TweenInfo.new(8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
     {
-        Position=UDim2.new(0.3,-95,0.4,-95),
-        BackgroundTransparency=0.94
+        Position=UDim2.new(-0.1,0,0.55,0),
+        Rotation=-8
     }
-):Play()
+)
+WaveTween:Play()
 
---==================================================
--- TOP BAR
---==================================================
+local GlowTween=TweenService:Create(
+    BackgroundGlow,
+    TweenInfo.new(10,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+    {
+        Position=UDim2.new(-0.4,0,0.35,0),
+        Rotation=12
+    }
+)
+GlowTween:Play()
 
 local TopBar=Instance.new("Frame")
 TopBar.Size=UDim2.new(1,0,0,42)
-TopBar.BackgroundColor3=THEME.DeepNavy
-TopBar.BackgroundTransparency=0.12
+TopBar.BackgroundColor3=Color3.fromRGB(7,25,42)
 TopBar.BorderSizePixel=0
 TopBar.Active=true
 TopBar.ZIndex=3
 TopBar.Parent=MainFrame
 
 local TopCorner=Instance.new("UICorner")
-TopCorner.CornerRadius=UDim.new(0,13)
+TopCorner.CornerRadius=UDim.new(0,15)
 TopCorner.Parent=TopBar
 
 local TopGradient=Instance.new("UIGradient")
 TopGradient.Color=ColorSequence.new({
-    ColorSequenceKeypoint.new(0,Color3.fromRGB(12,34,55)),
-    ColorSequenceKeypoint.new(0.5,Color3.fromRGB(15,70,98)),
-    ColorSequenceKeypoint.new(1,Color3.fromRGB(13,43,70))
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(5,20,36)),
+    ColorSequenceKeypoint.new(0.55,Color3.fromRGB(11,48,68)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(13,76,91))
 })
 TopGradient.Rotation=0
 TopGradient.Parent=TopBar
 
 local TopCover=Instance.new("Frame")
-TopCover.Size=UDim2.new(1,0,0,12)
-TopCover.Position=UDim2.new(0,0,1,-12)
-TopCover.BackgroundColor3=Color3.fromRGB(15,54,78)
-TopCover.BackgroundTransparency=0.15
+TopCover.Size=UDim2.new(1,0,0,14)
+TopCover.Position=UDim2.new(0,0,1,-14)
+TopCover.BackgroundColor3=Color3.fromRGB(10,43,61)
 TopCover.BorderSizePixel=0
 TopCover.ZIndex=3
 TopCover.Parent=TopBar
 
+local TopLine=Instance.new("Frame")
+TopLine.Size=UDim2.new(1,-24,0,1)
+TopLine.Position=UDim2.new(0,12,1,-1)
+TopLine.BackgroundColor3=Color3.fromRGB(71,190,207)
+TopLine.BackgroundTransparency=0.55
+TopLine.BorderSizePixel=0
+TopLine.ZIndex=4
+TopLine.Parent=TopBar
+
 local Title=Instance.new("TextLabel")
-Title.Size=UDim2.new(1,-90,1,0)
+Title.Size=UDim2.new(1,-85,1,0)
 Title.Position=UDim2.new(0,15,0,0)
 Title.BackgroundTransparency=1
 Title.Text="FINTECH AUTOMATION"
-Title.TextColor3=THEME.White
+Title.TextColor3=Color3.fromRGB(221,246,250)
 Title.TextSize=13
 Title.Font=Enum.Font.GothamBold
 Title.TextXAlignment=Enum.TextXAlignment.Left
 Title.ZIndex=4
 Title.Parent=TopBar
 
-local TitleGradient=Instance.new("UIGradient")
-TitleGradient.Color=ColorSequence.new({
-    ColorSequenceKeypoint.new(0,THEME.White),
-    ColorSequenceKeypoint.new(1,THEME.Ice)
-})
-TitleGradient.Parent=Title
+local TitleAccent=Instance.new("Frame")
+TitleAccent.Size=UDim2.new(0,3,0,17)
+TitleAccent.Position=UDim2.new(0,7,0.5,-8)
+TitleAccent.BackgroundColor3=Color3.fromRGB(77,218,225)
+TitleAccent.BorderSizePixel=0
+TitleAccent.ZIndex=4
+TitleAccent.Parent=TopBar
+
+local AccentCorner=Instance.new("UICorner")
+AccentCorner.CornerRadius=UDim.new(1,0)
+AccentCorner.Parent=TitleAccent
 
 local CloseButton=Instance.new("TextButton")
-CloseButton.Size=UDim2.new(0,28,0,27)
+CloseButton.Size=UDim2.new(0,29,0,27)
 CloseButton.Position=UDim2.new(1,-37,0,7)
-CloseButton.BackgroundColor3=Color3.fromRGB(130,48,70)
-CloseButton.Text="X"
-CloseButton.TextColor3=THEME.White
-CloseButton.TextSize=12
+CloseButton.BackgroundColor3=Color3.fromRGB(105,48,66)
+CloseButton.Text="×"
+CloseButton.TextColor3=Color3.fromRGB(255,232,239)
+CloseButton.TextSize=18
 CloseButton.Font=Enum.Font.GothamBold
 CloseButton.BorderSizePixel=0
-CloseButton.AutoButtonColor=false
-CloseButton.ZIndex=4
+CloseButton.ZIndex=5
 CloseButton.Parent=TopBar
 
 local CloseCorner=Instance.new("UICorner")
-CloseCorner.CornerRadius=UDim.new(0,7)
+CloseCorner.CornerRadius=UDim.new(0,8)
 CloseCorner.Parent=CloseButton
 
 local CloseGradient=Instance.new("UIGradient")
 CloseGradient.Color=ColorSequence.new({
-    Color3.fromRGB(175,65,90),
-    Color3.fromRGB(100,40,65)
+    Color3.fromRGB(91,43,61),
+    Color3.fromRGB(155,66,82)
 })
 CloseGradient.Rotation=90
 CloseGradient.Parent=CloseButton
 
---==================================================
--- STATUS
---==================================================
+local CloseStroke=Instance.new("UIStroke")
+CloseStroke.Color=Color3.fromRGB(225,117,137)
+CloseStroke.Transparency=0.55
+CloseStroke.Thickness=1
+CloseStroke.Parent=CloseButton
 
 local StatusLabel=Instance.new("TextLabel")
-StatusLabel.Size=UDim2.new(1,-30,0,27)
+StatusLabel.Size=UDim2.new(1,-28,0,27)
 StatusLabel.Position=UDim2.new(0,15,0,54)
 StatusLabel.BackgroundTransparency=1
-StatusLabel.Text="STATUS  /  RUNNING"
-StatusLabel.TextColor3=THEME.Green
+StatusLabel.Text="Status: RUNNING"
+StatusLabel.TextColor3=Color3.fromRGB(100,231,194)
 StatusLabel.TextSize=13
-StatusLabel.Font=Enum.Font.GothamBold
+StatusLabel.Font=Enum.Font.GothamSemibold
 StatusLabel.TextXAlignment=Enum.TextXAlignment.Left
-StatusLabel.ZIndex=4
+StatusLabel.ZIndex=3
 StatusLabel.Parent=MainFrame
 
+local StatusDot=Instance.new("Frame")
+StatusDot.Size=UDim2.new(0,7,0,7)
+StatusDot.Position=UDim2.new(1,-17,0,64)
+StatusDot.BackgroundColor3=Color3.fromRGB(92,235,192)
+StatusDot.BorderSizePixel=0
+StatusDot.ZIndex=4
+StatusDot.Parent=MainFrame
+
+local StatusDotCorner=Instance.new("UICorner")
+StatusDotCorner.CornerRadius=UDim.new(1,0)
+StatusDotCorner.Parent=StatusDot
+
+local StatusDotStroke=Instance.new("UIStroke")
+StatusDotStroke.Color=Color3.fromRGB(92,235,192)
+StatusDotStroke.Thickness=1
+StatusDotStroke.Transparency=0.35
+StatusDotStroke.Parent=StatusDot
+
+local StatusPulse=TweenService:Create(
+    StatusDot,
+    TweenInfo.new(1.4,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+    {
+        BackgroundTransparency=0.55,
+        Size=UDim2.new(0,9,0,9)
+    }
+)
+StatusPulse:Play()
+
 local Description=Instance.new("TextLabel")
-Description.Size=UDim2.new(1,-30,0,20)
+Description.Size=UDim2.new(1,-28,0,20)
 Description.Position=UDim2.new(0,15,0,80)
 Description.BackgroundTransparency=1
-Description.Text="Oceanic control interface  •  Midnight edition"
-Description.TextColor3=THEME.Muted
-Description.TextSize=10
+Description.Text="Fintech automation and prompt control."
+Description.TextColor3=Color3.fromRGB(151,190,204)
+Description.TextSize=11
 Description.Font=Enum.Font.Gotham
 Description.TextXAlignment=Enum.TextXAlignment.Left
-Description.ZIndex=4
+Description.ZIndex=3
 Description.Parent=MainFrame
 
---==================================================
--- BUTTON CREATION
---==================================================
-
-local function CreateButton(name,text,position,color1,color2)
+local function CreateStyledButton(name,text,position,colorA,colorB)
     local button=Instance.new("TextButton")
     button.Name=name
     button.Size=UDim2.new(1,-30,0,37)
     button.Position=position
-    button.BackgroundColor3=color1
+    button.BackgroundColor3=colorA
     button.Text=text
-    button.TextColor3=THEME.White
+    button.TextColor3=Color3.fromRGB(231,249,252)
     button.TextSize=12
     button.Font=Enum.Font.GothamBold
     button.BorderSizePixel=0
     button.AutoButtonColor=false
-    button.ZIndex=4
+    button.ZIndex=3
     button.Parent=MainFrame
 
     local corner=Instance.new("UICorner")
-    corner.CornerRadius=UDim.new(0,8)
+    corner.CornerRadius=UDim.new(0,9)
     corner.Parent=button
 
     local gradient=Instance.new("UIGradient")
     gradient.Color=ColorSequence.new({
-        ColorSequenceKeypoint.new(0,color1),
-        ColorSequenceKeypoint.new(1,color2)
+        ColorSequenceKeypoint.new(0,colorA),
+        ColorSequenceKeypoint.new(1,colorB)
     })
     gradient.Rotation=0
     gradient.Parent=button
 
     local stroke=Instance.new("UIStroke")
-    stroke.Color=color2
+    stroke.Color=Color3.fromRGB(107,204,220)
+    stroke.Transparency=0.66
     stroke.Thickness=1
-    stroke.Transparency=0.45
     stroke.Parent=button
 
     local scale=Instance.new("UIScale")
@@ -435,47 +404,33 @@ local function CreateButton(name,text,position,color1,color2)
     button.MouseEnter:Connect(function()
         TweenService:Create(
             scale,
-            TweenInfo.new(0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            TweenInfo.new(0.2,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
             {Scale=1.025}
         ):Play()
-
         TweenService:Create(
             stroke,
-            TweenInfo.new(0.22),
-            {Transparency=0.05,Thickness=1.5}
-        ):Play()
-
-        TweenService:Create(
-            gradient,
-            TweenInfo.new(0.4,Enum.EasingStyle.Sine),
-            {Rotation=35}
+            TweenInfo.new(0.2),
+            {Transparency=0.25}
         ):Play()
     end)
 
     button.MouseLeave:Connect(function()
         TweenService:Create(
             scale,
-            TweenInfo.new(0.3,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+            TweenInfo.new(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
             {Scale=1}
         ):Play()
-
         TweenService:Create(
             stroke,
-            TweenInfo.new(0.3),
-            {Transparency=0.45,Thickness=1}
-        ):Play()
-
-        TweenService:Create(
-            gradient,
-            TweenInfo.new(0.5,Enum.EasingStyle.Sine),
-            {Rotation=0}
+            TweenInfo.new(0.25),
+            {Transparency=0.66}
         ):Play()
     end)
 
     button.MouseButton1Down:Connect(function()
         TweenService:Create(
             scale,
-            TweenInfo.new(0.1),
+            TweenInfo.new(0.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
             {Scale=0.975}
         ):Play()
     end)
@@ -483,7 +438,7 @@ local function CreateButton(name,text,position,color1,color2)
     button.MouseButton1Up:Connect(function()
         TweenService:Create(
             scale,
-            TweenInfo.new(0.2,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+            TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
             {Scale=1.025}
         ):Play()
     end)
@@ -491,95 +446,78 @@ local function CreateButton(name,text,position,color1,color2)
     return button,gradient,stroke
 end
 
-local ToggleButton,ToggleGradient,ToggleStroke=CreateButton(
+local ToggleButton,ToggleGradient,ToggleStroke=CreateStyledButton(
     "AutomationToggle",
     "AUTOMATION: ON",
-    UDim2.new(0,15,0,112),
-    Color3.fromRGB(13,125,111),
-    Color3.fromRGB(35,190,175)
+    UDim2.new(0,15,0,111),
+    Color3.fromRGB(12,105,100),
+    Color3.fromRGB(19,155,145)
 )
 
-local TeleportButton,TeleportGradient=CreateButton(
+local TeleportButton,TeleportGradient,TeleportStroke=CreateStyledButton(
     "CubicalTeleport",
     "TELEPORT: CUBICAL",
-    UDim2.new(0,15,0,158),
-    Color3.fromRGB(13,85,135),
-    Color3.fromRGB(35,160,195)
+    UDim2.new(0,15,0,156),
+    Color3.fromRGB(12,75,119),
+    Color3.fromRGB(23,133,169)
 )
 
-local WaypointToggleButton,WaypointGradient=CreateButton(
+local WaypointToggleButton,WaypointGradient,WaypointStroke=CreateStyledButton(
     "WaypointToggle",
     "WAYPOINT AUTO-WALK: OFF",
-    UDim2.new(0,15,0,204),
-    Color3.fromRGB(20,60,115),
-    Color3.fromRGB(35,115,170)
+    UDim2.new(0,15,0,201),
+    Color3.fromRGB(19,55,103),
+    Color3.fromRGB(35,102,151)
 )
 
---==================================================
--- GUI ANIMATIONS
---==================================================
+local function TweenButtonGradient(gradient,colorA,colorB)
+    gradient.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,colorA),
+        ColorSequenceKeypoint.new(1,colorB)
+    })
+end
 
 local function UpdateGUI()
     if enabled then
-        StatusLabel.Text="STATUS  /  RUNNING"
-        StatusLabel.TextColor3=THEME.Green
+        StatusLabel.Text="Status: RUNNING"
+        StatusLabel.TextColor3=Color3.fromRGB(100,231,194)
+        StatusDot.BackgroundColor3=Color3.fromRGB(92,235,192)
+        StatusDotStroke.Color=Color3.fromRGB(92,235,192)
         ToggleButton.Text="AUTOMATION: ON"
-
-        TweenService:Create(
+        TweenButtonGradient(
             ToggleGradient,
-            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-            {
-                Color=ColorSequence.new({
-                    ColorSequenceKeypoint.new(0,Color3.fromRGB(13,125,111)),
-                    ColorSequenceKeypoint.new(1,Color3.fromRGB(35,190,175))
-                })
-            }
-        ):Play()
+            Color3.fromRGB(12,105,100),
+            Color3.fromRGB(19,155,145)
+        )
     else
-        StatusLabel.Text="STATUS  /  PAUSED"
-        StatusLabel.TextColor3=Color3.fromRGB(240,185,105)
+        StatusLabel.Text="Status: PAUSED"
+        StatusLabel.TextColor3=Color3.fromRGB(255,192,112)
+        StatusDot.BackgroundColor3=Color3.fromRGB(255,177,91)
+        StatusDotStroke.Color=Color3.fromRGB(255,177,91)
         ToggleButton.Text="AUTOMATION: OFF"
-
-        TweenService:Create(
+        TweenButtonGradient(
             ToggleGradient,
-            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-            {
-                Color=ColorSequence.new({
-                    ColorSequenceKeypoint.new(0,Color3.fromRGB(125,65,70)),
-                    ColorSequenceKeypoint.new(1,Color3.fromRGB(190,95,100))
-                })
-            }
-        ):Play()
+            Color3.fromRGB(110,62,54),
+            Color3.fromRGB(169,83,72)
+        )
     end
 end
 
 local function UpdateWaypointButton()
     if waypointRunning then
         WaypointToggleButton.Text="WAYPOINT AUTO-WALK: ON"
-
-        TweenService:Create(
+        TweenButtonGradient(
             WaypointGradient,
-            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-            {
-                Color=ColorSequence.new({
-                    ColorSequenceKeypoint.new(0,Color3.fromRGB(13,125,111)),
-                    ColorSequenceKeypoint.new(1,Color3.fromRGB(35,190,175))
-                })
-            }
-        ):Play()
+            Color3.fromRGB(10,103,104),
+            Color3.fromRGB(20,150,156)
+        )
     else
         WaypointToggleButton.Text="WAYPOINT AUTO-WALK: OFF"
-
-        TweenService:Create(
+        TweenButtonGradient(
             WaypointGradient,
-            TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-            {
-                Color=ColorSequence.new({
-                    ColorSequenceKeypoint.new(0,Color3.fromRGB(20,60,115)),
-                    ColorSequenceKeypoint.new(1,Color3.fromRGB(35,115,170))
-                })
-            }
-        ):Play()
+            Color3.fromRGB(19,55,103),
+            Color3.fromRGB(35,102,151)
+        )
     end
 end
 
@@ -589,9 +527,7 @@ ToggleButton.MouseButton1Click:Connect(function()
     UpdateGUI()
 end)
 
---==================================================
 -- CUBICAL TELEPORT
---==================================================
 
 local function TeleportToCubical()
     if closed then return false end
@@ -601,12 +537,9 @@ local function TeleportToCubical()
 
     if root then
         local originalAnchored=root.Anchored
-
         root.Anchored=true
         root.CFrame=CFrame.new(CUBICAL_POSITION)
-
         print("[TELEPORT] Teleported to cubical. Loading surroundings...")
-
         task.wait(3)
 
         if root.Parent then
@@ -623,15 +556,10 @@ end
 
 TeleportButton.MouseButton1Click:Connect(function()
     if closed then return end
-
-    task.spawn(function()
-        TeleportToCubical()
-    end)
+    task.spawn(TeleportToCubical)
 end)
 
---==================================================
 -- WAYPOINT AUTO-WALK
---==================================================
 
 local function GetWaypointCharacter()
     local character=player.Character or player.CharacterAdded:Wait()
@@ -680,7 +608,6 @@ local function StartWaypointMacro()
 
     local thisGeneration=waypointGeneration
     UpdateWaypointButton()
-
     print("[WAYPOINT] Auto-walk started.")
 
     task.spawn(function()
@@ -706,10 +633,8 @@ local function StartWaypointMacro()
             if not waypointRunning or closed then break end
 
             local target=WAYPOINTS[waypointIndex]
-
             lastPosition=root.Position
             lastMovementTime=os.clock()
-
             humanoid:MoveTo(target)
 
             local startTime=os.clock()
@@ -738,9 +663,7 @@ local function StartWaypointMacro()
                     elseif waypointAutoFix and now-lastMovementTime>=STUCK_THRESHOLD then
                         waypointIndex=GetClosestWaypoint(root.Position)
                         target=WAYPOINTS[waypointIndex]
-
                         print("[WAYPOINT] Auto-fix redirecting to waypoint",waypointIndex)
-
                         humanoid:MoveTo(target)
                         lastMovementTime=now
                     end
@@ -789,36 +712,6 @@ WaypointToggleButton.MouseButton1Click:Connect(function()
     end
 end)
 
---==================================================
--- CLOSE GUI
---==================================================
-
-CloseButton.MouseEnter:Connect(function()
-    TweenService:Create(
-        CloseGradient,
-        TweenInfo.new(0.25),
-        {
-            Color=ColorSequence.new({
-                Color3.fromRGB(220,80,105),
-                Color3.fromRGB(150,45,75)
-            })
-        }
-    ):Play()
-end)
-
-CloseButton.MouseLeave:Connect(function()
-    TweenService:Create(
-        CloseGradient,
-        TweenInfo.new(0.3),
-        {
-            Color=ColorSequence.new({
-                Color3.fromRGB(175,65,90),
-                Color3.fromRGB(100,40,65)
-            })
-        }
-    ):Play()
-end)
-
 CloseButton.MouseButton1Click:Connect(function()
     if closed then return end
 
@@ -829,22 +722,10 @@ CloseButton.MouseButton1Click:Connect(function()
         StopWaypointMacro()
     end
 
-    TweenService:Create(
-        MainFrame,
-        TweenInfo.new(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.In),
-        {
-            Size=UDim2.new(0,290,0,220),
-            BackgroundTransparency=1
-        }
-    ):Play()
-
-    task.wait(0.27)
     ScreenGui:Destroy()
 end)
 
---==================================================
 -- DRAGGING
---==================================================
 
 local dragging=false
 local dragStart
@@ -876,7 +757,6 @@ end)
 UserInputService.InputChanged:Connect(function(input)
     if dragging and input==dragInput then
         local delta=input.Position-dragStart
-
         MainFrame.Position=UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset+delta.X,
@@ -897,9 +777,7 @@ end)
 UpdateGUI()
 UpdateWaypointButton()
 
---==================================================
 -- STARTUP CUBICAL TELEPORT
---==================================================
 
 task.spawn(function()
     local character=player.Character or player.CharacterAdded:Wait()
@@ -911,9 +789,7 @@ task.spawn(function()
     end
 end)
 
---==================================================
 -- PROXIMITY PROMPT REGISTRATION
---==================================================
 
 local function RegisterPrompt(object)
     if object:IsA("ProximityPrompt") then
@@ -937,9 +813,7 @@ workspace.DescendantRemoving:Connect(function(object)
     end
 end)
 
---==================================================
 -- PROXIMITY PROMPT AUTO-ZERO
---==================================================
 
 local function GetPromptPosition(prompt)
     local parent=prompt.Parent
@@ -993,9 +867,7 @@ task.spawn(function()
     end
 end)
 
---==================================================
 -- CHARACTER FUNCTIONS
---==================================================
 
 local function GetCharacter()
     return player.Character or player.CharacterAdded:Wait()
@@ -1014,9 +886,7 @@ local function IsSeated()
     return humanoid.Sit or humanoid.SeatPart~=nil
 end
 
---==================================================
 -- GUI VISIBILITY
---==================================================
 
 local function IsGuiVisible(object)
     if not object or not object:IsA("GuiObject") then
@@ -1036,9 +906,7 @@ local function IsGuiVisible(object)
     return true
 end
 
---==================================================
 -- PROMPT DETECTION
---==================================================
 
 local function GetPromptActionText()
     local current=playerGui
@@ -1087,7 +955,6 @@ end
 
 local function SpamEFor(duration)
     print("[INPUT] Spamming E for",duration,"seconds...")
-
     local endTime=os.clock()+duration
 
     while enabled and not closed and os.clock()<endTime do
@@ -1150,7 +1017,6 @@ local function ActivateSitPrompt()
 
         if prompt=="Sit" then
             PressE()
-
             local startTime=os.clock()
 
             repeat
@@ -1168,9 +1034,7 @@ local function ActivateSitPrompt()
     return false
 end
 
---==================================================
 -- TEXT MATCHING
---==================================================
 
 local function NormalizeText(value)
     value=tostring(value or "")
@@ -1185,7 +1049,6 @@ end
 local function ContainsPhrase(text,phrase)
     local normalizedText=" "..NormalizeText(text).." "
     local normalizedPhrase=" "..NormalizeText(phrase).." "
-
     return string.find(normalizedText,normalizedPhrase,1,true)~=nil
 end
 
@@ -1199,9 +1062,7 @@ local function ContainsAny(text,wordList)
     return false,nil
 end
 
---==================================================
 -- RESPONSE BUTTONS
---==================================================
 
 local function GetButtonText(button)
     local collected={}
@@ -1298,7 +1159,6 @@ local function ClickResponse(button)
     local success=pcall(function()
         VirtualInputManager:SendMouseMoveEvent(x,y,game)
         Delay(0.15)
-
         VirtualInputManager:SendMouseButtonEvent(x,y,0,true,game,0)
         Delay(DELAYS.InputPress)
         VirtualInputManager:SendMouseButtonEvent(x,y,0,false,game,0)
@@ -1337,9 +1197,7 @@ local function SelectResponse(phrases)
     return false
 end
 
---==================================================
 -- MESSAGE MENU
---==================================================
 
 local function IsMessageMenuOpen()
     if MESSAGE_RESPONSE:IsA("GuiObject") then
@@ -1390,9 +1248,7 @@ local function WaitForMenuClose(timeout)
     return false
 end
 
---==================================================
 -- CLASSIFICATION
---==================================================
 
 local function ClassifyMessage(message)
     local badFound,badWord=ContainsAny(message,BAD_WORDS)
@@ -1413,9 +1269,7 @@ local function ClassifyMessage(message)
     return "UNKNOWN"
 end
 
---==================================================
 -- JUMP AND DESK ROTATION
---==================================================
 
 local function JumpAndMove()
     if not enabled or closed then
@@ -1460,7 +1314,6 @@ local function JumpAndMove()
     end
 
     print("[MOVEMENT] Standing verified.")
-
     currentDesk+=1
 
     if currentDesk>#DESKS then
@@ -1475,19 +1328,13 @@ local function JumpAndMove()
     end
 
     print("[MOVEMENT] Teleporting to desk:",currentDesk)
-
     root.CFrame=CFrame.new(DESKS[currentDesk])
-
     task.wait(DELAYS.AfterTeleport)
-
     print("[MOVEMENT] Teleport completed.")
-
     return true
 end
 
---==================================================
 -- TASK PROCESSING
---==================================================
 
 local function ProcessTask(message)
     if busy or not enabled or closed then
@@ -1495,12 +1342,10 @@ local function ProcessTask(message)
     end
 
     busy=true
-
     local classification=ClassifyMessage(message)
 
     if classification=="BAD" then
         print("[TASK] Selecting denial response.")
-
         local clicked=SelectResponse(DENIAL_PHRASES)
 
         if clicked and enabled and not closed then
@@ -1514,7 +1359,6 @@ local function ProcessTask(message)
 
     if classification=="GOOD" then
         print("[TASK] Selecting acceptance response.")
-
         local clicked=SelectResponse(ACCEPTANCE_PHRASES)
 
         if clicked and enabled and not closed then
@@ -1538,9 +1382,7 @@ local function ProcessTask(message)
     busy=false
 end
 
---==================================================
 -- PROMPT MONITOR
---==================================================
 
 local function WaitForTaskPrompt()
     while enabled and not closed do
@@ -1577,16 +1419,12 @@ local function WaitForPromptToDisappear(previousText,timeout)
     return false
 end
 
---==================================================
 -- MAIN LOOP
---==================================================
 
 print("[STARTUP] Fintech IT automation initialized.")
 print("[PROMPTS] Automatic prompt HoldDuration reduction enabled.")
-print("[PROMPTS] Sit prompt line-of-sight disabled.")
 print("[TELEPORT] Cubical teleport button initialized.")
 print("[WAYPOINT] Separate waypoint auto-walk toggle initialized.")
-print("[GUI] Midnight ocean interface initialized.")
 
 task.spawn(function()
     while not closed do
