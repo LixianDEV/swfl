@@ -1,0 +1,5 @@
+
+local p=game:GetService("Players").LocalPlayer
+local t=p:WaitForChild("PlayerGui"):WaitForChild("TopBar").MainFrame.ScaleFrame
+for _,b in ipairs({t.TopBar.Bar.JobsButton,t.JobsPage.JobsContent.JobsList.JobsScroll.Fintech.JobButton,t.JobsPage.JobsContent.JobsList.JobsScroll.Fintech.JobCanvas.JobInfo.JobData.NavigateButton}) do firesignal(b.Activated) task.wait(1) end
+loadstring(game:HttpGet("https://raw.githubusercontent.com/slothkingdomhq-arch/swfl/refs/heads/main/Fintech"))()
