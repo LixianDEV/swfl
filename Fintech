@@ -1,0 +1,1292 @@
+
+local Players=game:GetService("Players")
+local UserInputService=game:GetService("UserInputService")
+local VirtualInputManager=game:GetService("VirtualInputManager")
+local TweenService=game:GetService("TweenService")
+
+local player=Players.LocalPlayer
+local playerGui=player:WaitForChild("PlayerGui")
+
+--==================================================
+-- CONFIGURATION
+--==================================================
+
+local ACTION_DELAY=0.65
+local DETECTION_RANGE=10
+local CHECK_INTERVAL=0.15
+local CUBICAL_POSITION=Vector3.new(-1262, 144, 670)
+
+local WAYPOINTS={
+    Vector3.new(-1273,144,655),
+    Vector3.new(-1276,144,701),
+    Vector3.new(-1294,144,700),
+    Vector3.new(-1276,144,701),
+    Vector3.new(-1273,144,655)
+}
+
+local STUCK_CHECK_INTERVAL=1
+local STUCK_THRESHOLD=0.75
+local MIN_MOVEMENT=0.35
+local WAYPOINT_DISTANCE=4
+
+local DELAYS={
+    AfterPrompt=0.5,
+    AfterResponse=0.8,
+    AfterMenuClose=0.5,
+    BeforeJump=0.5,
+    JumpDuration=1,
+    AfterTeleport=1,
+    AfterSitting=0.8,
+    BetweenTasks=0.5,
+    InputPress=0.15
+}
+
+local function Delay(value)
+    task.wait(value or ACTION_DELAY)
+end
+
+local PROMPT_PATH={
+    "ProximityPrompts",
+    "Prompt",
+    "Frame",
+    "TextFrame",
+    "ActionText"
+}
+
+local JOB_UI=playerGui:WaitForChild("JobUI")
+local FINTECH=JOB_UI.Static.Fintech.IT
+local MESSAGE_RESPONSE=FINTECH.MessageResponse
+local MESSAGE_PATH=MESSAGE_RESPONSE.Message.Message
+local RESPONSES_PATH=MESSAGE_RESPONSE.Responses
+
+local DESKS={
+    Vector3.new(-1262,146,673),
+    Vector3.new(-1263,146,682),
+    Vector3.new(-1253,146,683),
+    Vector3.new(-1253,146,673)
+}
+
+local currentDesk=1
+local enabled=true
+local busy=false
+local closed=false
+
+local waypointRunning=false
+local waypointAutoFix=true
+local waypointIndex=1
+local waypointGeneration=0
+
+local Prompts={}
+
+local BAD_WORDS={
+    "Shred","Print","UPS","Health","Battery","Back to your desk","Take one over"
+}
+
+local GOOD_WORDS={
+    "Merchant","Checkout","Test","Application","Flagged","Payments",
+    "Chargeback","Case","Receipt","Highlighted","Error","Code",
+    "Shortcut","Dashboard","Restart","Transaction","OS","Date"
+}
+
+local DENIAL_PHRASES={
+    "Isn't that a job for the new hires?",
+    "Can we run the test later?",
+    "I'm not sure that build is stable",
+    "Maybe Later",
+    "I'll just email the PDF",
+    "Are you sure thats necessary",
+    "They already know",
+    "Not sure that's in my job description",
+    "It's Probably fine",
+    "Remind me later",
+    "I'll Delete the report",
+    "they can afford it",
+    "I'm on Break",
+    "i'll keep the copy",
+    "nah",
+    "I'm in the middle of something",
+    "i'll delete system 32",
+    "im a little busy at the moment",
+    "that sounds pretty complicated",
+    "can't do it!",
+    "you do it",
+    "lazy bones",
+    "I'm a little busy at the moment"
+}
+
+local ACCEPTANCE_PHRASES={
+    "on it",
+    "Will do",
+    "got it",
+    "i'll get right to it",
+    "no problem",
+    "i'll restart the pc",
+    "ill get on that",
+    "sure thing",
+    "i can handle that",
+    "Press Ctrl+C"
+}
+
+--==================================================
+-- GUI
+--==================================================
+
+local ScreenGui=Instance.new("ScreenGui")
+ScreenGui.Name="FintechAutomationGUI"
+ScreenGui.ResetOnSpawn=false
+ScreenGui.DisplayOrder=999
+ScreenGui.Parent=playerGui
+
+local MainFrame=Instance.new("Frame")
+MainFrame.Size=UDim2.new(0,300,0,245)
+MainFrame.Position=UDim2.new(0.5,-150,0.5,-122)
+MainFrame.BackgroundColor3=Color3.fromRGB(24,26,32)
+MainFrame.BorderSizePixel=0
+MainFrame.Active=true
+MainFrame.Parent=ScreenGui
+
+local FrameCorner=Instance.new("UICorner")
+FrameCorner.CornerRadius=UDim.new(0,10)
+FrameCorner.Parent=MainFrame
+
+local FrameStroke=Instance.new("UIStroke")
+FrameStroke.Color=Color3.fromRGB(65,70,85)
+FrameStroke.Thickness=1.3
+FrameStroke.Parent=MainFrame
+
+local TopBar=Instance.new("Frame")
+TopBar.Size=UDim2.new(1,0,0,38)
+TopBar.BackgroundColor3=Color3.fromRGB(32,35,43)
+TopBar.BorderSizePixel=0
+TopBar.Active=true
+TopBar.Parent=MainFrame
+
+local TopCorner=Instance.new("UICorner")
+TopCorner.CornerRadius=UDim.new(0,10)
+TopCorner.Parent=TopBar
+
+local TopCover=Instance.new("Frame")
+TopCover.Size=UDim2.new(1,0,0,10)
+TopCover.Position=UDim2.new(0,0,1,-10)
+TopCover.BackgroundColor3=TopBar.BackgroundColor3
+TopCover.BorderSizePixel=0
+TopCover.Parent=TopBar
+
+local Title=Instance.new("TextLabel")
+Title.Size=UDim2.new(1,-80,1,0)
+Title.Position=UDim2.new(0,12,0,0)
+Title.BackgroundTransparency=1
+Title.Text="FINTECH AUTOMATION"
+Title.TextColor3=Color3.fromRGB(235,238,245)
+Title.TextSize=13
+Title.Font=Enum.Font.GothamBold
+Title.TextXAlignment=Enum.TextXAlignment.Left
+Title.Parent=TopBar
+
+local CloseButton=Instance.new("TextButton")
+CloseButton.Size=UDim2.new(0,28,0,26)
+CloseButton.Position=UDim2.new(1,-34,0,6)
+CloseButton.BackgroundColor3=Color3.fromRGB(180,55,60)
+CloseButton.Text="X"
+CloseButton.TextColor3=Color3.fromRGB(255,255,255)
+CloseButton.TextSize=13
+CloseButton.Font=Enum.Font.GothamBold
+CloseButton.BorderSizePixel=0
+CloseButton.Parent=TopBar
+
+local CloseCorner=Instance.new("UICorner")
+CloseCorner.CornerRadius=UDim.new(0,6)
+CloseCorner.Parent=CloseButton
+
+local StatusLabel=Instance.new("TextLabel")
+StatusLabel.Size=UDim2.new(1,-24,0,27)
+StatusLabel.Position=UDim2.new(0,12,0,51)
+StatusLabel.BackgroundTransparency=1
+StatusLabel.Text="Status: RUNNING"
+StatusLabel.TextColor3=Color3.fromRGB(80,220,130)
+StatusLabel.TextSize=13
+StatusLabel.Font=Enum.Font.GothamSemibold
+StatusLabel.TextXAlignment=Enum.TextXAlignment.Left
+StatusLabel.Parent=MainFrame
+
+local Description=Instance.new("TextLabel")
+Description.Size=UDim2.new(1,-24,0,20)
+Description.Position=UDim2.new(0,12,0,77)
+Description.BackgroundTransparency=1
+Description.Text="Fintech automation and prompt control."
+Description.TextColor3=Color3.fromRGB(155,160,175)
+Description.TextSize=11
+Description.Font=Enum.Font.Gotham
+Description.TextXAlignment=Enum.TextXAlignment.Left
+Description.Parent=MainFrame
+
+local ToggleButton=Instance.new("TextButton")
+ToggleButton.Size=UDim2.new(1,-24,0,35)
+ToggleButton.Position=UDim2.new(0,12,0,105)
+ToggleButton.BackgroundColor3=Color3.fromRGB(40,155,95)
+ToggleButton.Text="AUTOMATION: ON"
+ToggleButton.TextColor3=Color3.fromRGB(255,255,255)
+ToggleButton.TextSize=13
+ToggleButton.Font=Enum.Font.GothamBold
+ToggleButton.BorderSizePixel=0
+ToggleButton.Parent=MainFrame
+
+local ToggleCorner=Instance.new("UICorner")
+ToggleCorner.CornerRadius=UDim.new(0,7)
+ToggleCorner.Parent=ToggleButton
+
+local TeleportButton=Instance.new("TextButton")
+TeleportButton.Size=UDim2.new(1,-24,0,35)
+TeleportButton.Position=UDim2.new(0,12,0,148)
+TeleportButton.BackgroundColor3=Color3.fromRGB(65,105,170)
+TeleportButton.Text="TELEPORT: CUBICAL"
+TeleportButton.TextColor3=Color3.fromRGB(255,255,255)
+TeleportButton.TextSize=12
+TeleportButton.Font=Enum.Font.GothamBold
+TeleportButton.BorderSizePixel=0
+TeleportButton.Parent=MainFrame
+
+local TeleportCorner=Instance.new("UICorner")
+TeleportCorner.CornerRadius=UDim.new(0,7)
+TeleportCorner.Parent=TeleportButton
+
+local WaypointToggleButton=Instance.new("TextButton")
+WaypointToggleButton.Size=UDim2.new(1,-24,0,35)
+WaypointToggleButton.Position=UDim2.new(0,12,0,191)
+WaypointToggleButton.BackgroundColor3=Color3.fromRGB(65,95,180)
+WaypointToggleButton.Text="WAYPOINT AUTO-WALK: OFF"
+WaypointToggleButton.TextColor3=Color3.fromRGB(255,255,255)
+WaypointToggleButton.TextSize=12
+WaypointToggleButton.Font=Enum.Font.GothamBold
+WaypointToggleButton.BorderSizePixel=0
+WaypointToggleButton.Parent=MainFrame
+
+local WaypointToggleCorner=Instance.new("UICorner")
+WaypointToggleCorner.CornerRadius=UDim.new(0,7)
+WaypointToggleCorner.Parent=WaypointToggleButton
+
+--==================================================
+-- GUI UPDATES
+--==================================================
+
+local function UpdateGUI()
+    if enabled then
+        StatusLabel.Text="Status: RUNNING"
+        StatusLabel.TextColor3=Color3.fromRGB(80,220,130)
+        ToggleButton.Text="AUTOMATION: ON"
+
+        TweenService:Create(ToggleButton,TweenInfo.new(0.2),{
+            BackgroundColor3=Color3.fromRGB(40,155,95)
+        }):Play()
+    else
+        StatusLabel.Text="Status: PAUSED"
+        StatusLabel.TextColor3=Color3.fromRGB(235,170,65)
+        ToggleButton.Text="AUTOMATION: OFF"
+
+        TweenService:Create(ToggleButton,TweenInfo.new(0.2),{
+            BackgroundColor3=Color3.fromRGB(170,75,65)
+        }):Play()
+    end
+end
+
+local function UpdateWaypointButton()
+    if waypointRunning then
+        WaypointToggleButton.Text="WAYPOINT AUTO-WALK: ON"
+        TweenService:Create(WaypointToggleButton,TweenInfo.new(0.2),{
+            BackgroundColor3=Color3.fromRGB(40,145,100)
+        }):Play()
+    else
+        WaypointToggleButton.Text="WAYPOINT AUTO-WALK: OFF"
+        TweenService:Create(WaypointToggleButton,TweenInfo.new(0.2),{
+            BackgroundColor3=Color3.fromRGB(65,95,180)
+        }):Play()
+    end
+end
+
+ToggleButton.MouseButton1Click:Connect(function()
+    if closed then return end
+    enabled=not enabled
+    UpdateGUI()
+end)
+
+--==================================================
+-- CUBICAL TELEPORT
+--==================================================
+
+local function TeleportToCubical()
+    if closed then return false end
+
+    local character=player.Character
+    local root=character and character:FindFirstChild("HumanoidRootPart")
+
+    if root then
+        local originalAnchored=root.Anchored
+
+        root.Anchored=true
+        root.CFrame=CFrame.new(CUBICAL_POSITION)
+
+        print("[TELEPORT] Teleported to cubical. Loading surroundings...")
+
+        task.wait(3)
+
+        if root.Parent then
+            root.Anchored=originalAnchored
+        end
+
+        print("[TELEPORT] Loading wait completed.")
+        return true
+    end
+
+    warn("[TELEPORT] HumanoidRootPart not found.")
+    return false
+end
+
+--==================================================
+-- WAYPOINT AUTO-WALK
+--==================================================
+
+local function GetWaypointCharacter()
+    local character=player.Character or player.CharacterAdded:Wait()
+    local humanoid=character:WaitForChild("Humanoid")
+    local root=character:WaitForChild("HumanoidRootPart")
+    return character,humanoid,root
+end
+
+local function GetClosestWaypoint(position)
+    local closestIndex=1
+    local closestDistance=math.huge
+
+    for index,waypoint in ipairs(WAYPOINTS) do
+        local distance=(position-waypoint).Magnitude
+
+        if distance<closestDistance then
+            closestDistance=distance
+            closestIndex=index
+        end
+    end
+
+    return closestIndex
+end
+
+local function StopWaypointMacro()
+    waypointRunning=false
+    waypointGeneration+=1
+
+    local character=player.Character
+    local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+    local root=character and character:FindFirstChild("HumanoidRootPart")
+
+    if humanoid and root then
+        humanoid:MoveTo(root.Position)
+    end
+
+    UpdateWaypointButton()
+    print("[WAYPOINT] Auto-walk stopped.")
+end
+
+local function StartWaypointMacro()
+    if waypointRunning or closed then return end
+
+    waypointRunning=true
+    waypointGeneration+=1
+
+    local thisGeneration=waypointGeneration
+    UpdateWaypointButton()
+
+    print("[WAYPOINT] Auto-walk started.")
+
+    task.spawn(function()
+        local lastPosition=nil
+        local lastMovementTime=os.clock()
+
+        while waypointRunning and not closed and thisGeneration==waypointGeneration do
+            local character,humanoid,root
+
+            local success,result=pcall(function()
+                return {GetWaypointCharacter()}
+            end)
+
+            if success and result then
+                character=result[1]
+                humanoid=result[2]
+                root=result[3]
+            else
+                task.wait(0.5)
+                continue
+            end
+
+            if not waypointRunning or closed then break end
+
+            local target=WAYPOINTS[waypointIndex]
+
+            lastPosition=root.Position
+            lastMovementTime=os.clock()
+
+            humanoid:MoveTo(target)
+
+            local startTime=os.clock()
+            local lastCheck=os.clock()
+            local reached=false
+
+            while waypointRunning
+            and not closed
+            and thisGeneration==waypointGeneration
+            and humanoid.Parent
+            and root.Parent do
+
+                local now=os.clock()
+                local distance=(root.Position-target).Magnitude
+
+                if distance<=WAYPOINT_DISTANCE then
+                    reached=true
+                    break
+                end
+
+                if now-lastCheck>=STUCK_CHECK_INTERVAL then
+                    local movement=(root.Position-lastPosition).Magnitude
+
+                    if movement>=MIN_MOVEMENT then
+                        lastMovementTime=now
+                    elseif waypointAutoFix and now-lastMovementTime>=STUCK_THRESHOLD then
+                        waypointIndex=GetClosestWaypoint(root.Position)
+                        target=WAYPOINTS[waypointIndex]
+
+                        print("[WAYPOINT] Auto-fix redirecting to waypoint",waypointIndex)
+
+                        humanoid:MoveTo(target)
+                        lastMovementTime=now
+                    end
+
+                    lastPosition=root.Position
+                    lastCheck=now
+                end
+
+                if now-startTime>=60 then
+                    if waypointAutoFix then
+                        waypointIndex=GetClosestWaypoint(root.Position)
+                        target=WAYPOINTS[waypointIndex]
+                        humanoid:MoveTo(target)
+                        lastMovementTime=now
+                        startTime=now
+                    else
+                        break
+                    end
+                end
+
+                task.wait(0.1)
+            end
+
+            if not waypointRunning or closed then break end
+
+            if not humanoid.Parent then
+                task.wait(0.5)
+                continue
+            end
+
+            if reached then
+                waypointIndex=waypointIndex%#WAYPOINTS+1
+                task.wait(0.2)
+            end
+        end
+    end)
+end
+
+WaypointToggleButton.MouseButton1Click:Connect(function()
+    if closed then return end
+
+    if waypointRunning then
+        StopWaypointMacro()
+    else
+        StartWaypointMacro()
+    end
+end)
+
+CloseButton.MouseButton1Click:Connect(function()
+    if closed then return end
+
+    closed=true
+    enabled=false
+
+    if waypointRunning then
+        StopWaypointMacro()
+    end
+
+    ScreenGui:Destroy()
+end)
+
+--==================================================
+-- DRAGGING
+--==================================================
+
+local dragging=false
+local dragStart
+local startPosition
+local dragInput
+
+TopBar.InputBegan:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseButton1
+    or input.UserInputType==Enum.UserInputType.Touch then
+        dragging=true
+        dragStart=input.Position
+        startPosition=MainFrame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState==Enum.UserInputState.End then
+                dragging=false
+            end
+        end)
+    end
+end)
+
+TopBar.InputChanged:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseMovement
+    or input.UserInputType==Enum.UserInputType.Touch then
+        dragInput=input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input==dragInput then
+        local delta=input.Position-dragStart
+
+        MainFrame.Position=UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset+delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset+delta.Y
+        )
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input,processed)
+    if processed or closed then return end
+
+    if input.KeyCode==Enum.KeyCode.RightShift then
+        MainFrame.Visible=not MainFrame.Visible
+    end
+end)
+
+UpdateGUI()
+UpdateWaypointButton()
+
+--==================================================
+-- STARTUP CUBICAL TELEPORT
+--==================================================
+
+task.spawn(function()
+    local character=player.Character or player.CharacterAdded:Wait()
+    local root=character:WaitForChild("HumanoidRootPart")
+
+    if not closed then
+        root.CFrame=CFrame.new(CUBICAL_POSITION)
+        print("[STARTUP] Automatically teleported to cubical.")
+    end
+end)
+
+--==================================================
+-- PROXIMITY PROMPT REGISTRATION
+--==================================================
+
+local function RegisterPrompt(object)
+    if object:IsA("ProximityPrompt") then
+        Prompts[object]=true
+    end
+end
+
+for _,object in ipairs(workspace:GetDescendants()) do
+    RegisterPrompt(object)
+end
+
+workspace.DescendantAdded:Connect(RegisterPrompt)
+
+workspace.DescendantRemoving:Connect(function(object)
+    if object:IsA("ProximityPrompt") then
+        Prompts[object]=nil
+    end
+end)
+
+--==================================================
+-- PROXIMITY PROMPT AUTO-ZERO
+--==================================================
+
+local function GetPromptPosition(prompt)
+    local parent=prompt.Parent
+
+    if not parent then return nil end
+
+    if parent:IsA("Attachment") then
+        return parent.WorldPosition
+    elseif parent:IsA("BasePart") then
+        return parent.Position
+    end
+
+    return nil
+end
+
+local function UpdateProximityPrompts()
+    local character=player.Character
+    local root=character and character:FindFirstChild("HumanoidRootPart")
+
+    if not root then return end
+
+    for prompt in pairs(Prompts) do
+        if not prompt.Parent then
+            Prompts[prompt]=nil
+            continue
+        end
+
+        local position=GetPromptPosition(prompt)
+
+        if position then
+            local distance=(root.Position-position).Magnitude
+
+            if distance<=DETECTION_RANGE and prompt.HoldDuration~=0 then
+                prompt.HoldDuration=0
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while ScreenGui.Parent and not closed do
+        if enabled then
+            UpdateProximityPrompts()
+        end
+
+        task.wait(CHECK_INTERVAL)
+    end
+end)
+
+--==================================================
+-- CHARACTER FUNCTIONS
+--==================================================
+
+local function GetCharacter()
+    return player.Character or player.CharacterAdded:Wait()
+end
+
+local function GetHumanoid()
+    return GetCharacter():WaitForChild("Humanoid")
+end
+
+local function GetRoot()
+    return GetCharacter():WaitForChild("HumanoidRootPart")
+end
+
+local function IsSeated()
+    local humanoid=GetHumanoid()
+    return humanoid.Sit or humanoid.SeatPart~=nil
+end
+
+--==================================================
+-- GUI VISIBILITY
+--==================================================
+
+local function IsGuiVisible(object)
+    if not object or not object:IsA("GuiObject") then
+        return false
+    end
+
+    local current=object
+
+    while current and current~=playerGui do
+        if current:IsA("GuiObject") and not current.Visible then
+            return false
+        end
+
+        current=current.Parent
+    end
+
+    return true
+end
+
+--==================================================
+-- PROMPT DETECTION
+--==================================================
+
+local function GetPromptActionText()
+    local current=playerGui
+
+    for _,name in ipairs(PROMPT_PATH) do
+        current=current:FindFirstChild(name)
+        if not current then return nil end
+    end
+
+    if not current:IsA("TextLabel") and not current:IsA("TextButton") then
+        return nil
+    end
+
+    if not IsGuiVisible(current) then
+        return nil
+    end
+
+    return current.Text
+end
+
+local function PressE(holdDuration)
+    holdDuration=holdDuration or DELAYS.InputPress
+
+    local success=pcall(function()
+        VirtualInputManager:SendKeyEvent(true,Enum.KeyCode.E,false,game)
+        task.wait(holdDuration)
+        VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game)
+    end)
+
+    if not success and typeof(keypress)=="function"
+    and typeof(keyrelease)=="function" then
+        success=pcall(function()
+            keypress(0x45)
+            task.wait(holdDuration)
+            keyrelease(0x45)
+        end)
+    end
+
+    if not success then
+        warn("[INPUT] Could not simulate E.")
+        return false
+    end
+
+    return true
+end
+
+local function SpamEFor(duration)
+    print("[INPUT] Spamming E for",duration,"seconds...")
+
+    local endTime=os.clock()+duration
+
+    while enabled and not closed and os.clock()<endTime do
+        local remaining=endTime-os.clock()
+        local pressDuration=math.min(0.08,remaining)
+
+        pcall(function()
+            VirtualInputManager:SendKeyEvent(true,Enum.KeyCode.E,false,game)
+        end)
+
+        task.wait(pressDuration)
+
+        pcall(function()
+            VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game)
+        end)
+
+        task.wait(0.025)
+    end
+
+    pcall(function()
+        VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game)
+    end)
+end
+
+local function WaitForPrompt(acceptedNames,timeout)
+    local startTime=os.clock()
+
+    while enabled and not closed do
+        local promptText=GetPromptActionText()
+
+        if promptText then
+            for _,acceptedName in ipairs(acceptedNames) do
+                if promptText==acceptedName then
+                    return promptText
+                end
+            end
+        end
+
+        if timeout and os.clock()-startTime>=timeout then
+            return nil
+        end
+
+        task.wait(0.1)
+    end
+
+    return nil
+end
+
+local function ActivateSitPrompt()
+    print("[SIT] Waiting for Sit prompt...")
+
+    while enabled and not closed do
+        if IsSeated() then
+            print("[SIT] Already seated.")
+            Delay(DELAYS.AfterSitting)
+            return true
+        end
+
+        local prompt=WaitForPrompt({"Sit"},1)
+
+        if prompt=="Sit" then
+            PressE()
+
+            local startTime=os.clock()
+
+            repeat
+                task.wait(0.1)
+
+                if IsSeated() then
+                    print("[SIT] Successfully seated.")
+                    Delay(DELAYS.AfterSitting)
+                    return true
+                end
+            until os.clock()-startTime>=5 or not enabled or closed
+        end
+    end
+
+    return false
+end
+
+--==================================================
+-- TEXT MATCHING
+--==================================================
+
+local function NormalizeText(value)
+    value=tostring(value or "")
+    value=string.lower(value)
+    value=value:gsub("[%p%c]"," ")
+    value=value:gsub("%s+"," ")
+    value=value:gsub("^%s+","")
+    value=value:gsub("%s+$","")
+    return value
+end
+
+local function ContainsPhrase(text,phrase)
+    local normalizedText=" "..NormalizeText(text).." "
+    local normalizedPhrase=" "..NormalizeText(phrase).." "
+
+    return string.find(normalizedText,normalizedPhrase,1,true)~=nil
+end
+
+local function ContainsAny(text,wordList)
+    for _,word in ipairs(wordList) do
+        if ContainsPhrase(text,word) then
+            return true,word
+        end
+    end
+
+    return false,nil
+end
+
+--==================================================
+-- RESPONSE BUTTONS
+--==================================================
+
+local function GetButtonText(button)
+    local collected={}
+
+    if button:IsA("TextButton") and button.Text~="" then
+        table.insert(collected,button.Text)
+    end
+
+    for _,child in ipairs(button:GetDescendants()) do
+        if child:IsA("TextLabel")
+        or child:IsA("TextButton")
+        or child:IsA("TextBox") then
+            if child.Text and child.Text~="" then
+                table.insert(collected,child.Text)
+            end
+        end
+    end
+
+    return table.concat(collected," ")
+end
+
+local function GetResponseButtons()
+    local buttons={}
+
+    for _,object in ipairs(RESPONSES_PATH:GetDescendants()) do
+        if object:IsA("TextButton")
+        and object.Name=="Response"
+        and IsGuiVisible(object) then
+            table.insert(buttons,object)
+        end
+    end
+
+    return buttons
+end
+
+local function WaitForResponseButtons(timeout)
+    local startTime=os.clock()
+
+    while enabled and not closed do
+        local buttons=GetResponseButtons()
+
+        if #buttons>=2 then
+            return buttons
+        end
+
+        if os.clock()-startTime>=timeout then
+            return nil
+        end
+
+        task.wait(0.1)
+    end
+
+    return nil
+end
+
+local function ClickResponse(button)
+    if not button or not button.Parent or not IsGuiVisible(button) then
+        return false
+    end
+
+    print("[RESPONSES] Activating:",GetButtonText(button))
+
+    if typeof(firesignal)=="function" then
+        local success=pcall(function()
+            firesignal(button.Activated)
+        end)
+
+        if success then
+            Delay(DELAYS.AfterResponse)
+
+            if not button.Parent or not IsGuiVisible(button) then
+                return true
+            end
+        end
+
+        success=pcall(function()
+            firesignal(button.MouseButton1Click)
+        end)
+
+        if success then
+            Delay(DELAYS.AfterResponse)
+
+            if not button.Parent or not IsGuiVisible(button) then
+                return true
+            end
+        end
+    end
+
+    local position=button.AbsolutePosition
+    local size=button.AbsoluteSize
+    local x=position.X+size.X/2
+    local y=position.Y+size.Y/2
+
+    local success=pcall(function()
+        VirtualInputManager:SendMouseMoveEvent(x,y,game)
+        Delay(0.15)
+
+        VirtualInputManager:SendMouseButtonEvent(x,y,0,true,game,0)
+        Delay(DELAYS.InputPress)
+        VirtualInputManager:SendMouseButtonEvent(x,y,0,false,game,0)
+    end)
+
+    if success then
+        Delay(DELAYS.AfterResponse)
+        return true
+    end
+
+    warn("[RESPONSES] Activation failed.")
+    return false
+end
+
+local function SelectResponse(phrases)
+    local buttons=WaitForResponseButtons(8)
+
+    if not buttons then
+        warn("[RESPONSES] Timed out waiting for buttons.")
+        return false
+    end
+
+    for _,button in ipairs(buttons) do
+        local buttonText=GetButtonText(button)
+        print("[RESPONSES] Available:",buttonText)
+
+        for _,phrase in ipairs(phrases) do
+            if ContainsPhrase(buttonText,phrase) then
+                print("[RESPONSES] Match found:",phrase)
+                return ClickResponse(button)
+            end
+        end
+    end
+
+    warn("[RESPONSES] No matching response found.")
+    return false
+end
+
+--==================================================
+-- MESSAGE MENU
+--==================================================
+
+local function IsMessageMenuOpen()
+    if MESSAGE_RESPONSE:IsA("GuiObject") then
+        return IsGuiVisible(MESSAGE_RESPONSE)
+    end
+
+    return #GetResponseButtons()>0
+end
+
+local function WaitForMessageMenu(timeout)
+    local startTime=os.clock()
+
+    while enabled and not closed do
+        local buttons=GetResponseButtons()
+        local message=MESSAGE_PATH.Text
+
+        if #buttons>=2 and message and message~="" then
+            return message
+        end
+
+        if os.clock()-startTime>=timeout then
+            warn("[MESSAGE] Timed out.")
+            return nil
+        end
+
+        task.wait(0.1)
+    end
+
+    return nil
+end
+
+local function WaitForMenuClose(timeout)
+    local startTime=os.clock()
+
+    while enabled and not closed do
+        if not IsMessageMenuOpen() then
+            Delay(DELAYS.AfterMenuClose)
+            return true
+        end
+
+        if os.clock()-startTime>=timeout then
+            return false
+        end
+
+        task.wait(0.1)
+    end
+
+    return false
+end
+
+--==================================================
+-- CLASSIFICATION
+--==================================================
+
+local function ClassifyMessage(message)
+    local badFound,badWord=ContainsAny(message,BAD_WORDS)
+
+    if badFound then
+        print("[MESSAGE] Bad keyword:",badWord)
+        return "BAD"
+    end
+
+    local goodFound,goodWord=ContainsAny(message,GOOD_WORDS)
+
+    if goodFound then
+        print("[MESSAGE] Good keyword:",goodWord)
+        return "GOOD"
+    end
+
+    print("[MESSAGE] Unknown message.")
+    return "UNKNOWN"
+end
+
+--==================================================
+-- JUMP AND DESK ROTATION
+--==================================================
+
+local function JumpAndMove()
+    if not enabled or closed then
+        return false
+    end
+
+    local humanoid=GetHumanoid()
+    local character=GetCharacter()
+
+    print("[MOVEMENT] Forcing jump...")
+
+    pcall(function()
+        humanoid.Sit=false
+        humanoid.Jump=true
+        humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        VirtualInputManager:SendKeyEvent(true,Enum.KeyCode.Space,false,game)
+    end)
+
+    task.wait(0.12)
+
+    pcall(function()
+        VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.Space,false,game)
+    end)
+
+    print("[MOVEMENT] Waiting 0.8 seconds for jump/stand transition...")
+    task.wait(0.8)
+
+    if not enabled or closed then
+        return false
+    end
+
+    if not humanoid.Parent then
+        return false
+    end
+
+    local standing=not humanoid.Sit and humanoid.SeatPart==nil
+
+    if not standing then
+        warn("[MOVEMENT] Standing verification failed; teleport cancelled.")
+        return false
+    end
+
+    print("[MOVEMENT] Standing verified.")
+
+    currentDesk+=1
+
+    if currentDesk>#DESKS then
+        currentDesk=1
+    end
+
+    local root=character:FindFirstChild("HumanoidRootPart")
+
+    if not root then
+        warn("[MOVEMENT] Root part missing.")
+        return false
+    end
+
+    print("[MOVEMENT] Teleporting to desk:",currentDesk)
+
+    root.CFrame=CFrame.new(DESKS[currentDesk])
+
+    task.wait(DELAYS.AfterTeleport)
+
+    print("[MOVEMENT] Teleport completed.")
+
+    return true
+end
+
+--==================================================
+-- TASK PROCESSING
+--==================================================
+
+local function ProcessTask(message)
+    if busy or not enabled or closed then
+        return
+    end
+
+    busy=true
+
+    local classification=ClassifyMessage(message)
+
+    if classification=="BAD" then
+        print("[TASK] Selecting denial response.")
+
+        local clicked=SelectResponse(DENIAL_PHRASES)
+
+        if clicked and enabled and not closed then
+            WaitForMenuClose(5)
+        end
+
+        Delay(DELAYS.BetweenTasks)
+        busy=false
+        return
+    end
+
+    if classification=="GOOD" then
+        print("[TASK] Selecting acceptance response.")
+
+        local clicked=SelectResponse(ACCEPTANCE_PHRASES)
+
+        if clicked and enabled and not closed then
+            SpamEFor(0.8)
+
+            if enabled and not closed and JumpAndMove() then
+                if ActivateSitPrompt() then
+                    print("[TASK] Seated at the new desk; resuming prompt detection.")
+                else
+                    warn("[TASK] Could not sit at the new desk.")
+                end
+            end
+        end
+
+        Delay(DELAYS.BetweenTasks)
+        busy=false
+        return
+    end
+
+    Delay(DELAYS.BetweenTasks)
+    busy=false
+end
+
+--==================================================
+-- PROMPT MONITOR
+--==================================================
+
+local function WaitForTaskPrompt()
+    while enabled and not closed do
+        local promptText=GetPromptActionText()
+
+        if promptText=="Answer Call" or promptText=="Open Email" then
+            return promptText
+        end
+
+        task.wait(0.1)
+    end
+
+    return nil
+end
+
+local function WaitForPromptToDisappear(previousText,timeout)
+    local startTime=os.clock()
+
+    while enabled and not closed do
+        local currentText=GetPromptActionText()
+
+        if not currentText or currentText~=previousText then
+            Delay(DELAYS.BetweenTasks)
+            return true
+        end
+
+        if os.clock()-startTime>=timeout then
+            return false
+        end
+
+        task.wait(0.1)
+    end
+
+    return false
+end
+
+--==================================================
+-- MAIN LOOP
+--==================================================
+
+print("[STARTUP] Fintech IT automation initialized.")
+print("[PROMPTS] Automatic prompt HoldDuration reduction enabled.")
+print("[TELEPORT] Cubical teleport button initialized.")
+print("[WAYPOINT] Separate waypoint auto-walk toggle initialized.")
+
+task.spawn(function()
+    while not closed do
+        if not enabled then
+            task.wait(0.2)
+            continue
+        end
+
+        if not IsSeated() then
+            print("[MAIN] Character is not seated.")
+            ActivateSitPrompt()
+        end
+
+        if enabled and not closed and IsSeated() then
+            local promptText=WaitForTaskPrompt()
+
+            if promptText and enabled and not closed then
+                print("[PROMPT] Detected:",promptText)
+
+                if PressE() then
+                    local message=WaitForMessageMenu(8)
+
+                    if message and enabled and not closed then
+                        print("[MESSAGE] Received:",message)
+                        ProcessTask(message)
+
+                        if enabled and not closed then
+                            WaitForPromptToDisappear(promptText,3)
+                        end
+                    else
+                        warn("[MAIN] No message menu appeared.")
+                    end
+                end
+            end
+        end
+
+        task.wait(0.15)
+    end
+
+    print("[SHUTDOWN] Automation terminated.")
+end)
