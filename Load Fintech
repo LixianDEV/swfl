@@ -14,7 +14,7 @@ local g=p:FindFirstChild("PlayerGui")
 
 print("Functional!")
 
-task.wait(90)
+task.wait(45)
 
 V:SendMouseMoveEvent(1865,1191,game)
 task.wait(0.2)
